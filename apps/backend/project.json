@@ -7,7 +7,7 @@
     "build": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "mkdir -p ../../dist/apps/backend && go build -buildvcs=false -o ../../dist/apps/backend/clearword .",
+        "command": "mkdir -p ../../dist/apps/backend && go build -buildvcs=false -o ../../dist/apps/backend/clearword ./cmd/clearword",
         "cwd": "apps/backend"
       },
       "outputs": ["{workspaceRoot}/dist/apps/backend"]
@@ -28,9 +28,10 @@
         }
       ],
       "options": {
-        "command": "go run -buildvcs=false .",
+        "command": "go run -buildvcs=false ./cmd/clearword",
         "cwd": "apps/backend",
         "env": {
+          "DATA_DIR": "../../data",
           "WEB_DIR": "../frontend/web"
         }
       }
