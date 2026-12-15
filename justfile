@@ -22,3 +22,19 @@ docker-down:
 # Follow logs from the frontend and backend containers.
 docker-logs:
     docker compose logs --follow
+
+# Run the desktop app (no Docker needed).
+desktop: _desktop-resources
+    cd apps/desktop && npm start
+
+# Package the desktop app and install it (Linux app launcher or macOS Applications).
+desktop-install: _desktop-resources
+    cd apps/desktop && npm run package && ./scripts/install.sh
+
+# Build a .dmg installer (run on a Mac).
+desktop-dmg: _desktop-resources
+    cd apps/desktop && npm run dist:mac
+
+# Build the UI, backend and whisper.cpp that the desktop app ships.
+_desktop-resources:
+    cd apps/desktop && npm install && npm run prepare-resources

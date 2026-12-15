@@ -1,0 +1,48 @@
+name: Desktop (macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["apps/**", "package-lock.json", ".github/workflows/desktop-macos.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: apps/backend/go.sum
+      - run: npm ci
+      - run: npm ci
+        working-directory: apps/desktop
+      - run: npm run prepare-resources
+        working-directory: apps/desktop
+      - run: npm run dist:mac
+        working-directory: apps/desktop
+      - name: Check the signature
+        run: codesign --verify --deep --strict apps/desktop/dist/mac*/Clearword.app
+      - name: Transcribe a sample with the packaged app
+        run: apps/desktop/scripts/smoke-test.sh apps/desktop/dist/mac*/Clearword.app/Contents/MacOS/Clearword
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Clearword-mac-${{ matrix.arch }}
+          path: apps/desktop/dist/*.dmg
+          if-no-files-found: error
