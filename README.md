@@ -39,7 +39,7 @@ just desktop-install  # install Clearword on this computer
 just desktop-dmg      # macOS: build a .dmg installer
 ```
 
-The app keeps settings, history, audio and the Whisper model in `~/.config/Clearword` (macOS: `~/Library/Application Support/Clearword`), separate from the Docker volumes. The model downloads on first launch. The Linux build uses the system's FFmpeg and compiles `whisper-server` for this computer's CPU, so it is not meant to be copied to other machines. The macOS build bundles FFmpeg and runs on other Macs with the same kind of processor.
+The app keeps settings, history, audio and the Whisper model in `~/.config/Clearword` (macOS: `~/Library/Application Support/Clearword`), separate from the Docker volumes. The model downloads on first launch. The Linux build uses the system's FFmpeg and compiles `whisper-server` for this computer's CPU, so it is not meant to be copied to other machines. The macOS build bundles FFmpeg and runs on macOS 13.3 or newer, on Macs with the same kind of processor.
 
 ### macOS installer
 

@@ -37,6 +37,10 @@ jobs:
         working-directory: apps/desktop
       - run: npm run dist:mac
         working-directory: apps/desktop
+        env:
+          # electron-builder skips signing on pull requests by default. The
+          # signature here is ad-hoc, so no certificate or secret is involved.
+          CSC_FOR_PULL_REQUEST: "true"
       - name: Check the signature
         run: codesign --verify --deep --strict apps/desktop/dist/mac*/Clearword.app
       - name: Transcribe a sample with the packaged app

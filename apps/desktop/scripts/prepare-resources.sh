@@ -44,7 +44,7 @@ if [[ ! -x "$desktop/resources/bin/whisper-server" ]]; then
   flags=(-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF)
   if [[ "$os" == Darwin ]]; then
     # Portable across Macs: no tuning for the build machine, no extra libraries.
-    flags+=(-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_METAL_EMBED_LIBRARY=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0)
+    flags+=(-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_METAL_EMBED_LIBRARY=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=13.3)
   fi
   cmake -S "$whisper" -B "$whisper/build" "${flags[@]}"
   cmake --build "$whisper/build" --target whisper-server --parallel
