@@ -23,7 +23,7 @@ func TestStorePersistsSettingsAndJobs(t *testing.T) {
 	if settings != domain.DefaultSettings() {
 		t.Fatalf("initial settings = %#v", settings)
 	}
-	wantSettings := domain.Settings{Provider: domain.ProviderLocal, Model: domain.LocalModel, Language: "en"}
+	wantSettings := domain.Settings{Provider: domain.ProviderAssemblyAI, Model: domain.AssemblyModelUniversal2, Language: "en"}
 	if _, err := store.SaveSettings(wantSettings); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestStorePersistsSettingsAndJobs(t *testing.T) {
 	const id = "00112233445566778899aabbccddeeff"
 	job := map[string]any{
 		"status": "processing", "progress": 1, "message": "started", "transcript": "",
-		"filename": "audio.mp3", "name": "Audio", "file_size": int64(12), "model": domain.LocalModel, "language": "en",
+		"filename": "audio.mp3", "name": "Audio", "file_size": int64(12), "model": "whisper-1", "language": "en",
 	}
 	if err := store.CreateJob(id, job); err != nil {
 		t.Fatal(err)
@@ -69,6 +69,26 @@ func TestStorePersistsSettingsAndJobs(t *testing.T) {
 	loaded, err = store.LoadJob(id)
 	if err != nil || loaded != nil {
 		t.Fatalf("LoadJob after delete = %#v, %v; want nil, nil", loaded, err)
+	}
+}
+
+func TestLoadSettingsReplacesRemovedLocalProvider(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if _, err := store.SaveSettings(domain.Settings{Provider: "local", Model: "whisper.cpp-base", APIKey: "kept"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := domain.DefaultSettings()
+	want.APIKey = "kept"
+	if got != want {
+		t.Fatalf("loaded settings = %#v, want %#v", got, want)
 	}
 }
 

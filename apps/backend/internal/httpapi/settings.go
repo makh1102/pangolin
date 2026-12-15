@@ -85,8 +85,6 @@ func (s *Server) validateAPIKeyHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	providerName := domain.ProviderLabel(check.Provider)
 	switch check.Status {
-	case application.KeyLocal:
-		writeJSON(w, http.StatusOK, map[string]any{"valid": true, "message": "Local Whisper does not require an API key."})
 	case application.KeyMissing:
 		writeError(w, http.StatusBadRequest, "Add an API key in Settings before validating it.")
 	case application.KeyAccepted:

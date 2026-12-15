@@ -84,10 +84,8 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 	key := c.APIKey
 	if c.Provider == domain.ProviderAssemblyAI {
 		key = c.AssemblyAIKey
-	} else if c.Provider == domain.ProviderLocal {
-		key = ""
 	}
-	if key == "" && c.Provider != domain.ProviderLocal {
+	if key == "" {
 		writeError(w, 400, "Add your "+domain.ProviderLabel(c.Provider)+" API key first.")
 		return
 	}

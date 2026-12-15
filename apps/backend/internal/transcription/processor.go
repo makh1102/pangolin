@@ -23,16 +23,12 @@ type AudioPersister interface {
 }
 
 type Processor struct {
-	jobs       JobUpdater
-	audio      AudioPersister
-	whisperURL string
+	jobs  JobUpdater
+	audio AudioPersister
 }
 
-func NewProcessor(jobs JobUpdater, audio AudioPersister, whisperURL string) *Processor {
-	if strings.TrimSpace(whisperURL) == "" {
-		whisperURL = "http://127.0.0.1:5052"
-	}
-	return &Processor{jobs: jobs, audio: audio, whisperURL: strings.TrimRight(strings.TrimSpace(whisperURL), "/")}
+func NewProcessor(jobs JobUpdater, audio AudioPersister) *Processor {
+	return &Processor{jobs: jobs, audio: audio}
 }
 
 func (p *Processor) TranscribeJob(id, source, work, key, provider, model, language, prompt string) {
@@ -89,8 +85,6 @@ func (p *Processor) TranscribeJob(id, source, work, key, provider, model, langua
 		var err error
 		if provider == domain.ProviderAssemblyAI {
 			response, err = assemblyAITranscribe(chunk.Path, key, model, language)
-		} else if provider == domain.ProviderLocal {
-			response, err = p.localWhisperTranscribe(chunk.Path, language, prompt)
 		} else {
 			response, err = apiTranscribe(chunk.Path, fmt.Sprintf("part-%03d.mp3", i+1), key, model, language, prompt)
 		}

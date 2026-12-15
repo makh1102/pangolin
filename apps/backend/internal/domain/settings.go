@@ -13,10 +13,8 @@ var (
 const (
 	ProviderOpenAI     = "openai"
 	ProviderAssemblyAI = "assemblyai"
-	ProviderLocal      = "local"
 
 	DefaultModel = "gpt-4o-transcribe-diarize"
-	LocalModel   = "whisper.cpp-base"
 
 	AssemblyModelUniversal2             = "assemblyai-universal-2"
 	AssemblyModelUniversal35Pro         = "assemblyai-universal-3-5-pro"
@@ -38,13 +36,11 @@ func DefaultSettings() Settings {
 }
 
 func ValidProvider(provider string) bool {
-	return provider == ProviderOpenAI || provider == ProviderAssemblyAI || provider == ProviderLocal
+	return provider == ProviderOpenAI || provider == ProviderAssemblyAI
 }
 
 func ProviderLabel(provider string) string {
 	switch provider {
-	case ProviderLocal:
-		return "Local Whisper"
 	case ProviderAssemblyAI:
 		return "AssemblyAI"
 	default:
@@ -68,11 +64,9 @@ func IsAssemblyDiarizationModel(model string) bool {
 func ValidProviderModel(provider, model string) bool {
 	switch provider {
 	case ProviderOpenAI:
-		return (model == "gpt-4o-transcribe" || model == "whisper-1" || model == DefaultModel) && model != LocalModel
+		return model == "gpt-4o-transcribe" || model == "whisper-1" || model == DefaultModel
 	case ProviderAssemblyAI:
 		return IsAssemblyModel(model)
-	case ProviderLocal:
-		return model == LocalModel
 	default:
 		return false
 	}

@@ -11,9 +11,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"clearword/internal/domain"
@@ -103,73 +101,6 @@ func apiTranscribe(path, filename, key, model, language, prompt string) (map[str
 	}
 	if err := json.Unmarshal(payload, &result); err != nil {
 		return nil, err
-	}
-	return result, nil
-}
-
-func (p *Processor) localWhisperTranscribe(path, language, prompt string) (map[string]any, error) {
-	var body bytes.Buffer
-	writer := multipart.NewWriter(&body)
-	if language == "" {
-		language = "auto"
-	}
-	for name, value := range map[string]string{"response_format": "json", "language": language, "prompt": prompt} {
-		if value != "" {
-			if err := writer.WriteField(name, value); err != nil {
-				return nil, fmt.Errorf("Could not prepare local transcription: %w", err)
-			}
-		}
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("Could not open the audio chunk: %w", err)
-	}
-	part, err := writer.CreateFormFile("file", filepath.Base(path))
-	if err != nil {
-		_ = file.Close()
-		return nil, fmt.Errorf("Could not prepare local transcription: %w", err)
-	}
-	_, copyErr := io.Copy(part, file)
-	closeErr := file.Close()
-	if copyErr != nil {
-		return nil, fmt.Errorf("Could not read the audio chunk: %w", copyErr)
-	}
-	if closeErr != nil {
-		return nil, fmt.Errorf("Could not close the audio chunk: %w", closeErr)
-	}
-	if err := writer.Close(); err != nil {
-		return nil, fmt.Errorf("Could not finish local transcription request: %w", err)
-	}
-	request, err := http.NewRequest(http.MethodPost, p.whisperURL+"/inference", &body)
-	if err != nil {
-		return nil, err
-	}
-	request.Header.Set("Content-Type", writer.FormDataContentType())
-	response, err := (&http.Client{Timeout: 30 * time.Minute}).Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("Could not reach local Whisper. Restart Clearword and try again: %v", err)
-	}
-	defer response.Body.Close()
-	payload, err := io.ReadAll(io.LimitReader(response.Body, 4<<20))
-	if err != nil {
-		return nil, fmt.Errorf("Could not read local Whisper's response: %w", err)
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		var detail struct {
-			Error string `json:"error"`
-		}
-		_ = json.Unmarshal(payload, &detail)
-		if detail.Error != "" {
-			return nil, fmt.Errorf("Local Whisper failed: %s", detail.Error)
-		}
-		return nil, fmt.Errorf("Local Whisper returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(payload)))
-	}
-	var result map[string]any
-	if err := json.Unmarshal(payload, &result); err != nil {
-		return nil, fmt.Errorf("Could not parse local Whisper's response: %w", err)
-	}
-	if text, _ := result["text"].(string); strings.TrimSpace(text) == "" {
-		return nil, errors.New("Local Whisper did not detect any speech in this audio chunk.")
 	}
 	return result, nil
 }

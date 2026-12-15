@@ -15,8 +15,6 @@ func TestValidProviderModel(t *testing.T) {
 		{ProviderAssemblyAI, AssemblyModelUniversal2, true},
 		{ProviderAssemblyAI, AssemblyModelUniversal35ProDiarized, true},
 		{ProviderAssemblyAI, "whisper-1", false},
-		{ProviderLocal, LocalModel, true},
-		{ProviderLocal, "whisper-1", false},
 		{"unknown", "whisper-1", false},
 	}
 	for _, test := range tests {

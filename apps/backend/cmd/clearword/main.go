@@ -40,7 +40,7 @@ func run() error {
 	}
 	defer store.Close()
 
-	processor := transcription.NewProcessor(store, store, runtime.WhisperURL)
+	processor := transcription.NewProcessor(store, store)
 	jobs := application.NewJobs(store, processor)
 	settings := application.NewSettings(store, transcription.NewAPIKeyValidator(nil))
 	handler, err := httpapi.New(settings, jobs, runtime.WebDir)

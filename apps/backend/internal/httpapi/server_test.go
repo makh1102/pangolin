@@ -38,7 +38,7 @@ func TestConfigEndpointUsesSettingsRepository(t *testing.T) {
 	if !strings.Contains(response.Body.String(), `"provider":"openai"`) || !strings.Contains(response.Body.String(), `"model":"gpt-4o-transcribe-diarize"`) {
 		t.Fatalf("GET /api/config body = %s", response.Body.String())
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/config", strings.NewReader(`{"provider":"local","model":"whisper.cpp-base","language":" en "}`))
+	request := httptest.NewRequest(http.MethodPost, "/api/config", strings.NewReader(`{"provider":"openai","model":"whisper-1","language":" en "}`))
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"language":"en"`) {
@@ -46,7 +46,7 @@ func TestConfigEndpointUsesSettingsRepository(t *testing.T) {
 	}
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/config/validate", nil))
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "does not require an API key") {
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "Add an API key") {
 		t.Fatalf("POST /api/config/validate status=%d body=%s", response.Code, response.Body.String())
 	}
 }

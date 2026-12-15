@@ -138,6 +138,11 @@ func (s *Store) LoadSettings() (domain.Settings, error) {
 			settings.Prompt = value
 		}
 	}
+	// Settings saved by a version that still had local transcription.
+	if settings.Provider == "local" {
+		defaults := domain.DefaultSettings()
+		settings.Provider, settings.Model = defaults.Provider, defaults.Model
+	}
 	return settings, rows.Err()
 }
 

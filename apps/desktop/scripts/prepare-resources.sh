@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
-# Builds everything the desktop app ships: the web UI, the Go backend and
-# whisper.cpp's server.
+# Builds everything the desktop app ships: the web UI and the Go backend.
 set -euo pipefail
 
 desktop="$(cd "$(dirname "$0")/.." && pwd)"
 root="$(cd "$desktop/../.." && pwd)"
-# Same whisper.cpp commit as the image in docker-compose.yml.
-whisper_commit=c62adfbd1ecdaea9e295c72d672992514a2d887c
-whisper="$desktop/.cache/whisper.cpp"
-
 os="$(uname -s)"
-tools=(go cmake git)
+tools=(go)
 # macOS bundles FFmpeg from npm; Linux uses the system's.
 [[ "$os" == Darwin ]] || tools+=(ffmpeg ffprobe)
 for tool in "${tools[@]}"; do
@@ -32,21 +27,4 @@ if [[ "$os" == Darwin ]]; then
   ffprobe="$(cd "$desktop" && node -p "require('@ffprobe-installer/ffprobe').path")"
   cp "$ffprobe" "$desktop/resources/bin/ffprobe"
   chmod +x "$desktop/resources/bin/ffmpeg" "$desktop/resources/bin/ffprobe"
-fi
-
-if [[ ! -x "$desktop/resources/bin/whisper-server" ]]; then
-  if [[ ! -d "$whisper/.git" ]]; then
-    git init -q "$whisper"
-    git -C "$whisper" remote add origin https://github.com/ggml-org/whisper.cpp
-  fi
-  git -C "$whisper" fetch -q --depth 1 origin "$whisper_commit"
-  git -C "$whisper" checkout -q "$whisper_commit"
-  flags=(-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF)
-  if [[ "$os" == Darwin ]]; then
-    # Portable across Macs: no tuning for the build machine, no extra libraries.
-    flags+=(-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_METAL_EMBED_LIBRARY=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=13.3)
-  fi
-  cmake -S "$whisper" -B "$whisper/build" "${flags[@]}"
-  cmake --build "$whisper/build" --target whisper-server --parallel
-  cp "$whisper/build/bin/whisper-server" "$desktop/resources/bin/"
 fi

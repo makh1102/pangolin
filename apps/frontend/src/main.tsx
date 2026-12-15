@@ -1,8 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Alert, Badge, Button, MantineProvider, Paper, PasswordInput, Progress, Select, Text, TextInput, Textarea, Title, createTheme } from '@mantine/core';
+import { MantineProvider, Modal, PasswordInput, Select, TextInput, Textarea, createTheme } from '@mantine/core';
 import { api, apiData, transcriptionAudioURL, uploadTranscription } from './api';
 import type { components } from './api-schema';
+import { Icon, StatusIcon, statusLabel } from './icons';
+import { CommandPalette, type Command } from './palette';
+import { Player, toggleAudio } from './player';
+import { Transcript } from './transcript';
 import '@mantine/core/styles.css';
 import '../web/styles.css';
 
@@ -10,7 +14,6 @@ type Config = components['schemas']['Config'];
 type Job = components['schemas']['Job'];
 
 const DEFAULT_MODEL = 'gpt-4o-transcribe-diarize';
-const LOCAL_MODEL = 'whisper.cpp-base';
 const ASSEMBLY_MODEL = 'assemblyai-universal-2';
 const ASSEMBLY_PRO_MODEL = 'assemblyai-universal-3-5-pro';
 const ASSEMBLY_DIARIZED_MODEL = 'assemblyai-universal-2-diarize';
@@ -29,19 +32,23 @@ const MODELS = [
   ['gpt-4o-transcribe', 'GPT-4o · Highest accuracy, no labels'],
   ['whisper-1', 'Whisper · Classic'],
 ];
-const LOCAL_MODELS = [[LOCAL_MODEL, 'Whisper.cpp · Base']];
 const LANGUAGES = [
   ['auto', 'Auto-detect'], ['en', 'English'], ['fr', 'French'], ['es', 'Spanish'], ['de', 'German'],
   ['it', 'Italian'], ['pt', 'Portuguese'], ['ja', 'Japanese'], ['zh', 'Chinese'], ['ko', 'Korean'],
   ['ar', 'Arabic'], ['hi', 'Hindi'], ['ru', 'Russian'], ['nl', 'Dutch'], ['sv', 'Swedish'],
 ];
 const theme = createTheme({
-  primaryColor: 'green',
-  colors: { green: ['#eff4eb', '#e3ebdc', '#cfddc6', '#afc59f', '#91ad7e', '#719064', '#5b7b53', '#486743', '#375535', '#284c39'] },
-  fontFamily: 'DM Sans, sans-serif',
-  headings: { fontFamily: 'Manrope, sans-serif' },
+  primaryColor: 'accent',
+  primaryShade: 6,
+  colors: { accent: ['#eef0fc', '#dfe2f8', '#bfc4f0', '#9ca4e7', '#7f89de', '#6c76d8', '#5e6ad2', '#4f5ab8', '#444da3', '#38408a'] },
+  fontFamily: 'var(--font)',
+  headings: { fontFamily: 'var(--font)' },
   defaultRadius: 'md',
 });
+
+const isMacDesktop = /Mac.*Electron/.test(navigator.userAgent);
+const isMac = /Mac/.test(navigator.userAgent);
+const MOD = isMac ? '⌘' : 'Ctrl ';
 
 function prettySize(bytes = 0) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -65,12 +72,13 @@ function dateLabel(timestamp) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(timestamp * 1000));
 }
 
-function statusLabel(status) {
-  return ({ processing: 'In progress', queued: 'Waiting', complete: 'Complete', error: 'Failed', interrupted: 'Interrupted' })[status] || status;
-}
-
-function statusColor(status) {
-  return ({ processing: 'yellow', queued: 'yellow', complete: 'green', error: 'red', interrupted: 'red' })[status] || 'gray';
+function dayGroup(timestamp) {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const day = new Date((timestamp || 0) * 1000).setHours(0, 0, 0, 0);
+  const age = Math.round((today - day) / 86400000);
+  if (age <= 0) return 'Today';
+  if (age === 1) return 'Yesterday';
+  return age < 7 ? 'Previous 7 days' : 'Older';
 }
 
 function jobErrorCopy(job) {
@@ -85,7 +93,6 @@ function jobErrorCopy(job) {
 }
 
 function modelLabel(model) {
-  if (model === LOCAL_MODEL) return 'Whisper.cpp · Base (local)';
   if (model === ASSEMBLY_PRO_DIARIZED_MODEL) return 'AssemblyAI · Universal-3.5 Pro with speaker labels';
   if (model === ASSEMBLY_DIARIZED_MODEL) return 'AssemblyAI · Universal-2 with speaker labels';
   if (model === ASSEMBLY_PRO_MODEL) return 'AssemblyAI · Universal-3.5 Pro';
@@ -94,7 +101,6 @@ function modelLabel(model) {
 }
 
 function modelForProvider(provider, model) {
-  if (provider === 'local') return LOCAL_MODELS.some(([modelId]) => modelId === model) ? model : LOCAL_MODEL;
   if (provider === 'assemblyai') return ASSEMBLYAI_MODELS.some(([modelId]) => modelId === model) ? model : ASSEMBLY_MODEL;
   return ASSEMBLYAI_MODELS.some(([modelId]) => modelId === model) || !MODELS.some(([modelId]) => modelId === model) ? DEFAULT_MODEL : model;
 }
@@ -115,15 +121,7 @@ function keyValidationError(message, status = 'unavailable') {
 }
 
 function Brand() {
-  return <a className="brand" href="/" aria-label="Clearword home"><span className="brand-mark"><i /><i /><i /></span><span>clearword</span></a>;
-}
-
-function UploadIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3" /></svg>;
-}
-
-function PlusIcon() {
-  return <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>;
+  return <a className="brand" href="/" aria-label="Clearword home"><span className="brand-mark"><i /><i /><i /></span><span>Clearword</span></a>;
 }
 
 function App() {
@@ -150,17 +148,19 @@ function App() {
   const [globalError, setGlobalError] = useState('');
   const [copyLabel, setCopyLabel] = useState('Copy text');
   const [durationUnavailable, setDurationUnavailable] = useState(false);
-  const [historyScrollable, setHistoryScrollable] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Job | null>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const lastJobId = useRef(null);
   const settingsTimer = useRef(null);
   const fileInput = useRef(null);
-  const jobsList = useRef<HTMLDivElement>(null);
 
   const selectedJob = jobs.find((job) => job.id === selectedJobId) || null;
   const orderedJobs = useMemo(() => [...jobs].sort((a, b) => (b.created || 0) - (a.created || 0)), [jobs]);
   const isDiarize = settings.model === DEFAULT_MODEL;
-  const activeAPIKey = settings.provider === 'assemblyai' ? settings.assemblyai_api_key : settings.provider === 'local' ? '' : settings.api_key;
-  const availableModels = settings.provider === 'local' ? LOCAL_MODELS : settings.provider === 'assemblyai' ? ASSEMBLYAI_MODELS : MODELS;
-  const readyToSubmit = settingsReady && Boolean(file) && (settings.provider === 'local' || Boolean(activeAPIKey.trim())) && !uploading && !validatingKey && !retryingJobId;
+  const activeAPIKey = settings.provider === 'assemblyai' ? settings.assemblyai_api_key : settings.api_key;
+  const availableModels = settings.provider === 'assemblyai' ? ASSEMBLYAI_MODELS : MODELS;
+  const readyToSubmit = settingsReady && Boolean(file) && Boolean(activeAPIKey.trim()) && !uploading && !validatingKey && !retryingJobId;
 
   const updateJob = useCallback((incoming) => {
     setJobs((current) => {
@@ -274,15 +274,6 @@ function App() {
 
   const activeJobIds = jobs.filter((job) => ['processing', 'queued'].includes(job.status)).map((job) => job.id).join(',');
   useEffect(() => {
-    const list = jobsList.current;
-    if (!list) return undefined;
-    const updateScrollHint = () => setHistoryScrollable(list.scrollWidth > list.clientWidth + 1);
-    updateScrollHint();
-    window.addEventListener('resize', updateScrollHint);
-    return () => window.removeEventListener('resize', updateScrollHint);
-  }, [orderedJobs.length]);
-
-  useEffect(() => {
     if (!activeJobIds) return undefined;
     let alive = true;
     const timers = activeJobIds.split(',').map((id) => setInterval(async () => {
@@ -346,10 +337,6 @@ function App() {
   };
 
   const validateSavedAPIKey = async () => {
-    if (settings.provider === 'local') {
-      setKeyCheck({ status: 'valid', message: 'Local Whisper does not need an API key.' });
-      return true;
-    }
     if (!activeAPIKey.trim()) {
       const cause = keyValidationError('Add an API key in Settings before validating it.', 'invalid');
       setKeyCheck({ status: cause.keyStatus, message: cause.message });
@@ -415,7 +402,7 @@ function App() {
 
   const submitTranscription = async (event) => {
     event.preventDefault();
-    if (!file || (settings.provider !== 'local' && !activeAPIKey.trim()) || uploading || validatingKey || retryingJobId) return;
+    if (!file || !activeAPIKey.trim() || uploading || validatingKey || retryingJobId) return;
     const currentFile = file;
     const currentSettings = settings;
     const transcriptionName = fileName.trim() || baseName(currentFile.name) || currentFile.name;
@@ -424,7 +411,7 @@ function App() {
     setError('');
     try {
       await saveCurrentSettings();
-      if (currentSettings.provider !== 'local') await validateSavedAPIKey();
+      await validateSavedAPIKey();
       await startTranscription({
         audioFile: currentFile,
         transcriptionName,
@@ -454,7 +441,7 @@ function App() {
     setGlobalError('');
     try {
       await saveCurrentSettings();
-      if (settings.provider !== 'local') await validateSavedAPIKey();
+      await validateSavedAPIKey();
       const blob = await apiData(api.GET('/api/v1/transcriptions/{id}/audio', {
         params: { path: { id: job.id } }, parseAs: 'blob', cache: 'no-store',
       }), 'Could not load the saved audio. Upload the original file to try again.');
@@ -464,7 +451,8 @@ function App() {
       const replacement = await startTranscription({
         audioFile,
         transcriptionName: job.name || baseName(job.filename) || 'Transcription',
-        model: job.model || settings.model,
+        // Jobs made with the removed local model retry with the current one.
+        model: job.model && job.model !== 'whisper.cpp-base' ? job.model : settings.model,
         language: job.language || '',
         prompt: settings.prompt || '',
       });
@@ -490,8 +478,6 @@ function App() {
 
   const deleteTranscription = async (job) => {
     if (!job || ['processing', 'queued'].includes(job.status) || deletingJobId || retryingJobId) return;
-    const name = job.name || job.filename || 'this transcription';
-    if (!window.confirm(`Delete “${name}”? This also removes its transcript and saved audio.`)) return;
     setDeletingJobId(job.id);
     setGlobalError('');
     try {
@@ -517,9 +503,6 @@ function App() {
 
   const costInfo = useMemo(() => {
     if (!file) return null;
-    if (settings.provider === 'local') {
-      return { title: 'Local transcription', amount: 'No API charge', detail: 'Whisper.cpp Base · runs on this computer · downloaded once on first start.' };
-    }
     if (settings.provider === 'assemblyai') {
       const rate = ASSEMBLYAI_MODEL_COST_PER_HOUR[settings.model];
       if (rate == null) return { title: 'Pricing details', amount: '—', detail: `No published rate for ${modelLabel(settings.model)}.` };
@@ -556,7 +539,7 @@ function App() {
       setCopyLabel('Copied');
       setTimeout(() => setCopyLabel('Copy text'), 1500);
     } catch {
-      setError('Could not copy the transcript.');
+      setGlobalError('Could not copy the transcript.');
     }
   };
 
@@ -569,89 +552,196 @@ function App() {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
 
+  const canDelete = selectedJob && !['processing', 'queued'].includes(selectedJob.status) && !deletingJobId && !retryingJobId;
+  const hasTranscript = selectedJob?.status === 'complete' && Boolean(selectedJob.transcript);
+  const jobName = (job) => job.name || job.filename || 'Transcription';
+
+  if (selectedJobId) lastJobId.current = selectedJobId;
+
+  const goBack = () => {
+    const previous = orderedJobs.find((job) => job.id === lastJobId.current) || orderedJobs[0];
+    if (previous && (view !== 'job' || !selectedJob)) selectJob(previous.id);
+  };
+
+  const stepJob = (step) => {
+    if (!orderedJobs.length) return;
+    const index = orderedJobs.findIndex((job) => job.id === selectedJobId);
+    const next = orderedJobs[index < 0 ? 0 : Math.max(0, Math.min(orderedJobs.length - 1, index + step))];
+    selectJob(next.id);
+    document.getElementById(`job-${next.id}`)?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (pendingDelete) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      setPaletteOpen((open) => !open);
+      return;
+    }
+    const target = event.target as HTMLElement;
+    if (paletteOpen || event.metaKey || event.ctrlKey || event.altKey || target.closest('input, textarea, [contenteditable="true"]')) return;
+    const key = event.key.toLowerCase();
+    // Don't leave a focus ring behind on the row the keyboard just moved away from.
+    if (['c', 'j', 'k', 'escape'].includes(key)) (document.activeElement as HTMLElement | null)?.blur();
+    if (key === '/') { event.preventDefault(); setPaletteOpen(true); }
+    else if (key === 'c') { event.preventDefault(); openNewTranscription(); }
+    else if (key === 'j') stepJob(1);
+    else if (key === 'k') stepJob(-1);
+    else if (key === 'escape') goBack();
+    else if (key === ' ' && !target.closest('button, a, label') && audioRef.current) { event.preventDefault(); toggleAudio(audioRef.current); }
+  };
+  const keyHandler = useRef(onKeyDown);
+  keyHandler.current = onKeyDown;
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => keyHandler.current(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
+
+  const commands: Command[] = [
+    { id: 'new', group: 'Actions', label: 'New transcription', icon: <Icon name="plus" />, hint: 'C', run: openNewTranscription },
+    ...(view === 'job' && hasTranscript ? [
+      { id: 'copy', group: 'Actions', label: 'Copy transcript', icon: <Icon name="copy" />, run: copyTranscript },
+      { id: 'download', group: 'Actions', label: 'Download transcript', icon: <Icon name="download" />, run: downloadTranscript },
+    ] : []),
+    ...(view === 'job' && canDelete ? [{ id: 'delete', group: 'Actions', label: 'Delete transcription…', icon: <Icon name="trash" />, run: () => setPendingDelete(selectedJob) }] : []),
+    { id: 'settings', group: 'Actions', label: 'Open settings', icon: <Icon name="settings" />, run: openSettings },
+    ...orderedJobs.map((job) => ({ id: `job-${job.id}`, group: 'Transcriptions', label: jobName(job), icon: <StatusIcon status={job.status} progress={job.progress} />, run: () => selectJob(job.id) })),
+  ];
+
+  const providerName = settings.provider === 'assemblyai' ? 'AssemblyAI' : 'OpenAI';
+
   return (
-    <div className="shell">
-      <aside className="rail" aria-label="Transcription navigation">
+    <div className={`shell${isMacDesktop ? ' mac-desktop' : ''}`}>
+      <aside className="sidebar" aria-label="Transcription navigation">
         <Brand />
-        <div className="history-heading"><span>Transcriptions</span>{historyScrollable && <span className="history-hint">Scroll to browse</span>}<span className="jobs-count">{orderedJobs.length}</span></div>
-        <div ref={jobsList} className="jobs-list" aria-live="polite">
-          {orderedJobs.length ? orderedJobs.map((job) => (
-            <article className={`job-row${job.id === selectedJobId ? ' selected' : ''}`} key={job.id}>
-              <button className="job-main" type="button" aria-current={job.id === selectedJobId ? 'page' : undefined} onClick={() => selectJob(job.id)}>
-                <span className="job-title">{job.name || job.filename || 'Transcription'}</span>
-                <span className="job-sub">{job.duration ? `${formatDuration(job.duration)} · ` : ''}{dateLabel(job.created)}</span>
-              </button>
-              <div className="job-state">
-                <Badge className={`job-badge ${job.status || ''}`} color={statusColor(job.status)} variant="light" size="xs">{statusLabel(job.status)}</Badge>
-                {['processing', 'queued'].includes(job.status) && <>
-                  <span className="job-percent">{job.progress || 0}%</span>
-                  <Progress className="job-track" value={Math.max(0, Math.min(100, job.progress || 0))} size={3} radius="xl" color="green" />
-                </>}
-              </div>
-            </article>
-          )) : <div className="jobs-empty">No transcriptions yet.</div>}
+        <div className="sidebar-actions">
+          <button type="button" className="nav-item" onClick={openNewTranscription} aria-current={view === 'new' ? 'page' : undefined}><Icon name="plus" /><span>New transcription</span><kbd>C</kbd></button>
+          <button type="button" className="nav-item" onClick={() => setPaletteOpen(true)}><Icon name="search" /><span>Search</span><kbd>{MOD}K</kbd></button>
         </div>
-        <div className="rail-bottom"><div className="rail-note">{settings.provider === 'local' ? <>Transcription runs on this computer.<br />No provider API key is needed.</> : <>Your API key is stored locally.<br />Audio is sent to {settings.provider === 'assemblyai' ? 'AssemblyAI' : 'OpenAI'}.</>}</div></div>
+        <nav className="jobs-list" aria-label="Transcriptions">
+          {orderedJobs.length ? orderedJobs.map((job, index) => {
+            const group = dayGroup(job.created);
+            return (
+              <React.Fragment key={job.id}>
+                {(index === 0 || dayGroup(orderedJobs[index - 1].created) !== group) && <div className="group-label">{group}</div>}
+                <button id={`job-${job.id}`} type="button" className="nav-item job-row" aria-current={view === 'job' && job.id === selectedJobId ? 'page' : undefined} onClick={() => selectJob(job.id)} title={jobName(job)}>
+                  <StatusIcon status={job.status} progress={job.progress} />
+                  <span>{jobName(job)}</span>
+                  {['processing', 'queued'].includes(job.status) && <small>{job.progress || 0}%</small>}
+                </button>
+              </React.Fragment>
+            );
+          }) : <p className="empty-note">No transcriptions yet.</p>}
+        </nav>
+        <div className="sidebar-bottom">
+          <button type="button" className="nav-item" onClick={openSettings} aria-current={view === 'settings' ? 'page' : undefined}><Icon name="settings" /><span>Settings</span></button>
+          <p className="privacy-note">Key stored locally · audio is sent to {providerName}.</p>
+        </div>
       </aside>
 
       <main className="main">
         <header className="topbar">
-          <Button className="top-settings-button" type="button" onClick={openSettings} variant={view === 'settings' ? 'light' : 'default'} color="green" aria-pressed={view === 'settings'}>Settings</Button>
-          <Button className="top-new-button" type="button" onClick={openNewTranscription} color="green" leftSection={<PlusIcon />}>New transcription</Button>
+          <div className="crumbs">
+            {view === 'job' && selectedJob ? <><span>Transcriptions</span><i>›</i><strong>{jobName(selectedJob)}</strong></> : <strong>{view === 'settings' ? 'Settings' : view === 'new' ? 'New transcription' : 'Transcriptions'}</strong>}
+          </div>
+          {view === 'job' && selectedJob && <div className="topbar-actions">
+            {hasTranscript && <>
+              <button type="button" className="ghost" onClick={copyTranscript}><Icon name={copyLabel === 'Copied' ? 'check' : 'copy'} /><span aria-live="polite">{copyLabel === 'Copied' ? 'Copied' : 'Copy'}</span></button>
+              <button type="button" className="ghost" onClick={downloadTranscript} title="Download .txt"><Icon name="download" /><span>Export</span></button>
+            </>}
+            <button type="button" className="ghost icon-only" onClick={() => setPendingDelete(selectedJob)} disabled={!canDelete} title={['processing', 'queued'].includes(selectedJob.status) ? 'Available when processing finishes' : 'Delete transcription'} aria-label="Delete transcription"><Icon name="trash" /></button>
+          </div>}
         </header>
 
         <div className="content">
+          {globalError && <div className="notice error" role="alert">{globalError}</div>}
           {view === 'new' ? (
-            <section id="new-view" className="new-view">
-              <section className="intro"><Title className="intro-title" order={1}>New transcription</Title><Text component="p">Upload an audio or video file to get started.</Text></section>
-              <Paper className="workspace-card" component="form" withBorder radius="md" onSubmit={submitTranscription}>
-                {settings.provider !== 'local' && !activeAPIKey.trim() && settingsReady && <div className="setup-callout" role="note"><div className="setup-copy"><strong>Connect a provider to start</strong><span>Your key is stored locally. Audio is sent to {settings.provider === 'assemblyai' ? 'AssemblyAI' : 'OpenAI'} for transcription.</span></div><Button className="setup-button" type="button" onClick={openSettings} variant="default" color="green">Add API key</Button></div>}
-                <div className="step-head"><div className="step-title">Audio file</div></div>
-                <label className={`dropzone${dragging ? ' drag' : ''}${file ? ' hidden' : ''}`} htmlFor="file-input" onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={(event) => { event.preventDefault(); setDragging(false); }} onDrop={(event) => { event.preventDefault(); setDragging(false); chooseFile(event.dataTransfer.files[0]); }}>
-                  <input ref={fileInput} id="file-input" type="file" accept="video/*,audio/*,.mp4,.mov,.mkv,.webm,.mp3,.wav,.m4a,.aac,.flac,.ogg" onChange={(event) => chooseFile(event.target.files?.[0])} />
-                  <span className="upload-icon"><UploadIcon /></span><span className="drop-title">Drop a file here, or <b>browse</b></span><span className="drop-caption">MP3, WAV, MP4, MOV and more · up to 20 GB</span>
-                </label>
-                {file && <>
-                  <div className="selected-file"><div className="media-icon" aria-hidden="true">FILE</div><div className="media-meta"><div className="media-name">{file.name}</div><div className="media-size">{prettySize(file.size)}</div></div><Button className="icon-button" aria-label="Remove file" type="button" onClick={removeFile} variant="subtle" color="gray">Remove</Button></div>
-                  <TextInput className="transcription-name-field" label="Transcription name" description="Defaults to the file name." maxLength={200} value={fileName} onChange={(event) => setFileName(event.currentTarget.value)} placeholder="Name this transcription" size="sm" styles={{ label: { fontSize: 10 }, description: { fontSize: 10 }, input: { height: 38, fontSize: 12 } }} />
-                </>}
-                <div className="step-head options-head"><div className="step-title">Settings</div><Button className="text-button" type="button" onClick={() => setAdvancedOpen((open) => !open)} variant="subtle" size="xs">{advancedOpen ? 'Hide context' : 'Add context'}</Button></div>
-                <div className="controls">
-                  <Select className="field" label="Model" description={settings.provider === 'local' ? 'Runs locally on your computer. First start downloads the model.' : settings.provider === 'assemblyai' ? assemblyModelDescription(settings.model) : 'Speaker labels separate voices.'} value={settings.model} onChange={(value) => updateSetting('model', value || DEFAULT_MODEL)} data={availableModels.map(([value, label]) => ({ value, label }))} disabled={uploading} size="sm" styles={{ label: { fontSize: 10 }, description: { fontSize: 10 }, input: { height: 38, fontSize: 12 } }} />
-                  <Select className="field" label="Language" value={settings.language || 'auto'} onChange={(value) => updateSetting('language', value && value !== 'auto' ? value : '')} data={LANGUAGES.map(([value, label]) => ({ value, label }))} disabled={uploading} size="sm" styles={{ label: { fontSize: 10 }, input: { height: 38, fontSize: 12 } }} />
-                </div>
-                {advancedOpen && <div className="advanced"><Textarea className="field" label="Context and vocabulary" rows={3} value={settings.prompt} onChange={(event) => updateSetting('prompt', event.currentTarget.value)} disabled={uploading || isDiarize || settings.provider === 'assemblyai'} placeholder={settings.provider === 'assemblyai' ? 'Unavailable with AssemblyAI.' : isDiarize ? 'Unavailable with speaker diarization.' : 'Names, acronyms, or specialist terms'} description="Help the model recognize specific words." size="sm" styles={{ label: { fontSize: 10 }, description: { fontSize: 10 }, input: { fontSize: 12 } }} /></div>}
-                {costInfo && <div className="cost-estimate"><div className="cost-copy"><strong>{costInfo.title}</strong><small>{costInfo.detail}{costInfo.pricingURL && <> · <a className="cost-link" href={costInfo.pricingURL} target="_blank" rel="noreferrer">Pricing details</a></>}</small></div><div className="cost-amount">{costInfo.amount}</div></div>}
-                {error && <Alert className="error" color="red" variant="light" role="alert">{error}</Alert>}
-                <Button className="primary-button" type="submit" disabled={!readyToSubmit} loading={uploading || validatingKey} fullWidth color="green">{validatingKey ? 'Checking API key…' : uploadProgress !== null ? uploadProgress >= 100 ? 'Finishing upload…' : `Uploading audio… ${uploadProgress}%` : uploading ? 'Preparing transcription…' : 'Start transcription'}</Button>
-                {uploadProgress !== null && <div className="upload-progress"><div className="upload-progress-label"><span role="status" aria-live="polite">{uploadProgress >= 100 ? 'Upload sent; waiting for the server' : 'Uploading audio'}</span><span>{uploadProgress}%</span></div><div className="upload-progress-track" role="progressbar" aria-label={uploadProgress >= 100 ? 'Audio uploaded; waiting for server response' : 'Audio upload progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><span style={{ width: `${uploadProgress}%` }} /></div></div>}
-              </Paper>
-            </section>
+            <form className="page narrow" key="new" onSubmit={submitTranscription}>
+              <h1>New transcription</h1>
+              <p className="lede">Drop in an audio or video file.</p>
+              {!activeAPIKey.trim() && settingsReady && <div className="notice row" role="note"><span>Connect {providerName} to start.</span><button type="button" className="button" onClick={openSettings}>Set up</button></div>}
+              <label className={`dropzone${dragging ? ' drag' : ''}${file ? ' hidden' : ''}`} htmlFor="file-input" onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={(event) => { event.preventDefault(); setDragging(false); }} onDrop={(event) => { event.preventDefault(); setDragging(false); chooseFile(event.dataTransfer.files[0]); }}>
+                <input ref={fileInput} id="file-input" type="file" accept="video/*,audio/*,.mp4,.mov,.mkv,.webm,.mp3,.wav,.m4a,.aac,.flac,.ogg" onChange={(event) => chooseFile(event.target.files?.[0])} />
+                <Icon name="upload" />
+                <span className="drop-title">Drop a file here, or <b>browse</b></span>
+                <span className="drop-caption">MP3, WAV, MP4, MOV and more · up to 20 GB</span>
+              </label>
+              {file && <>
+                <div className="selected-file"><Icon name="file" /><span className="file-name">{file.name}</span><small>{prettySize(file.size)}</small><button type="button" className="ghost icon-only" aria-label="Remove file" onClick={removeFile} disabled={uploading}><Icon name="close" /></button></div>
+                <TextInput label="Name" maxLength={200} value={fileName} onChange={(event) => setFileName(event.currentTarget.value)} placeholder="Name this transcription" />
+              </>}
+              <div className="controls">
+                <Select label="Model" allowDeselect={false} value={settings.model} onChange={(value) => updateSetting('model', value || DEFAULT_MODEL)} data={availableModels.map(([value, label]) => ({ value, label }))} disabled={uploading} />
+                <Select label="Language" allowDeselect={false} value={settings.language || 'auto'} onChange={(value) => updateSetting('language', value && value !== 'auto' ? value : '')} data={LANGUAGES.map(([value, label]) => ({ value, label }))} disabled={uploading} />
+              </div>
+              <p className="hint">{settings.provider === 'assemblyai' ? assemblyModelDescription(settings.model) : 'Speaker labels separate voices.'}</p>
+              <button type="button" className="ghost context-toggle" onClick={() => setAdvancedOpen((open) => !open)} aria-expanded={advancedOpen}>{advancedOpen ? 'Hide context' : 'Add context'}</button>
+              {advancedOpen && <Textarea label="Context and vocabulary" rows={3} value={settings.prompt} onChange={(event) => updateSetting('prompt', event.currentTarget.value)} disabled={uploading || isDiarize || settings.provider === 'assemblyai'} placeholder={settings.provider === 'assemblyai' ? 'Unavailable with AssemblyAI.' : isDiarize ? 'Unavailable with speaker diarization.' : 'Names, acronyms, or specialist terms'} />}
+              {error && <div className="notice error" role="alert">{error}</div>}
+              {uploadProgress !== null && <div className="bar" role="progressbar" aria-label={uploadProgress >= 100 ? 'Audio uploaded; waiting for server response' : 'Audio upload progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><span style={{ width: `${uploadProgress}%` }} /></div>}
+              <div className="form-footer">
+                <div className="cost">{costInfo && <><strong>{costInfo.amount}</strong><small>{costInfo.title} · {costInfo.detail}{costInfo.pricingURL && <> · <a href={costInfo.pricingURL} target="_blank" rel="noreferrer">Pricing</a></>}</small></>}</div>
+                <button type="submit" className="button primary" disabled={!readyToSubmit}>{validatingKey ? 'Checking API key…' : uploadProgress !== null ? uploadProgress >= 100 ? 'Finishing upload…' : `Uploading… ${uploadProgress}%` : uploading ? 'Preparing…' : 'Start transcription'}</button>
+              </div>
+            </form>
           ) : view === 'settings' ? (
-            <section id="settings-view" className="settings-view">
-              <section className="intro"><Title className="intro-title" order={1}>Settings</Title><Text component="p">Choose a transcription provider. Local Whisper needs no API key.</Text></section>
-              <Paper className="workspace-card settings-card" withBorder radius="md">
-                <div className="settings-section-head"><div className="step-title">Provider connection</div><div className={`config-status${configStatus === 'Saved locally' ? ' saved' : configStatus.startsWith('Settings could') ? ' save-error' : ''}`} aria-live="polite">{configStatus}</div></div>
-                <Select className="field" label="Transcription provider" value={settings.provider} onChange={(value) => updateSetting('provider', value || 'openai')} data={[{ value: 'openai', label: 'OpenAI' }, { value: 'assemblyai', label: 'AssemblyAI' }, { value: 'local', label: 'Local Whisper (no API fee)' }]} disabled={!settingsReady || uploading || validatingKey} size="sm" styles={{ label: { fontSize: 10 }, input: { height: 38, fontSize: 12 } }} />
-                <Text className="settings-description" component="p">{settings.provider === 'local' ? 'Audio is transcribed on this computer with Whisper.cpp. No API key is needed; the model downloads once on first start.' : 'Your key stays in this app’s local database and is used when you start a transcription.'}</Text>
-                {settings.provider !== 'local' && <><div className="key-wrap"><PasswordInput className="key-password" aria-label={`${settings.provider === 'assemblyai' ? 'AssemblyAI' : 'OpenAI'} API key`} value={activeAPIKey} onChange={(event) => updateSetting(settings.provider === 'assemblyai' ? 'assemblyai_api_key' : 'api_key', event.currentTarget.value)} disabled={!settingsReady || uploading || validatingKey} placeholder={settings.provider === 'assemblyai' ? '••••••••••••••••••••••••••••••••' : 'sk-••••••••••••••••••••••••••••••••'} autoComplete="off" spellCheck={false} visible={showKey} onVisibilityChange={setShowKey} visibilityToggleButtonProps={{ 'aria-label': 'Toggle API key visibility' }} size="sm" styles={{ root: { flex: 1, minWidth: 0 }, input: { fontSize: 12, height: 40 } }} /> <a href={settings.provider === 'assemblyai' ? 'https://www.assemblyai.com/dashboard/signup' : 'https://platform.openai.com/api-keys'} target="_blank" rel="noreferrer">Get an API key</a></div>
-                <div className="key-validation-row"><Text className={`key-validation ${keyCheck.status}`} role="status" aria-live="polite">{keyCheck.message || 'Validate the key before starting a transcription.'}</Text><Button className="validate-key-button" type="button" onClick={checkAPIKey} loading={validatingKey} disabled={!settingsReady || !activeAPIKey.trim() || validatingKey || uploading} variant="default" color="green" size="xs">Validate key</Button></div></>}
-                {error && <Alert className="error" color="red" variant="light" role="alert">{error}</Alert>}
-              </Paper>
+            <section className="page narrow" key="settings">
+              <h1>Settings</h1>
+              <p className="lede">Choose a provider and add your API key.</p>
+              <div className="section-head"><h2>Provider</h2><span className={`config-status${configStatus.startsWith('Settings could') ? ' failed' : ''}`} aria-live="polite">{configStatus}</span></div>
+              <Select aria-label="Transcription provider" allowDeselect={false} value={settings.provider} onChange={(value) => updateSetting('provider', value || 'openai')} data={[{ value: 'openai', label: 'OpenAI' }, { value: 'assemblyai', label: 'AssemblyAI' }]} disabled={!settingsReady || uploading || validatingKey} />
+              <p className="hint">Your key stays in this app’s local database and is used when you start a transcription.</p>
+              <>
+                <div className="section-head"><h2>API key</h2><a href={settings.provider === 'assemblyai' ? 'https://www.assemblyai.com/dashboard/signup' : 'https://platform.openai.com/api-keys'} target="_blank" rel="noreferrer">Get an API key</a></div>
+                <PasswordInput aria-label={`${providerName} API key`} value={activeAPIKey} onChange={(event) => updateSetting(settings.provider === 'assemblyai' ? 'assemblyai_api_key' : 'api_key', event.currentTarget.value)} disabled={!settingsReady || uploading || validatingKey} placeholder={settings.provider === 'assemblyai' ? 'Paste your key' : 'sk-…'} autoComplete="off" spellCheck={false} visible={showKey} onVisibilityChange={setShowKey} visibilityToggleButtonProps={{ 'aria-label': 'Toggle API key visibility' }} />
+                <div className="key-row"><p className={`hint key-check ${keyCheck.status}`} role="status" aria-live="polite">{keyCheck.message || 'Validate the key before starting a transcription.'}</p><button type="button" className="button" onClick={checkAPIKey} disabled={!settingsReady || !activeAPIKey.trim() || validatingKey || uploading}>{validatingKey ? 'Checking…' : 'Validate key'}</button></div>
+              </>
+              {error && <div className="notice error" role="alert">{error}</div>}
+              <div className="section-head"><h2>Keyboard</h2></div>
+              <dl className="shortcuts">
+                {[['Command menu', `${MOD}K`], ['New transcription', 'C'], ['Next / previous', 'J / K'], ['Play / pause', 'Space'], ['Back', 'Esc']].map(([label, keys]) => <div key={label}><dt>{label}</dt><dd><kbd>{keys}</kbd></dd></div>)}
+              </dl>
             </section>
           ) : selectedJob ? (
-            <section className="job-view" aria-live="polite">
-              <div className="detail-heading"><div className="detail-title-wrap"><Title order={1}>{selectedJob.name || selectedJob.filename || 'Transcription'}</Title><div className="detail-subtitle">{selectedJob.filename || selectedJob.name || 'Audio recording'}</div></div><div className="detail-actions"><Badge className="detail-status" color={statusColor(selectedJob.status)} variant="light">{statusLabel(selectedJob.status)}</Badge><Button className="delete-button" type="button" onClick={() => deleteTranscription(selectedJob)} disabled={['processing', 'queued'].includes(selectedJob.status) || Boolean(deletingJobId) || Boolean(retryingJobId)} loading={deletingJobId === selectedJob.id} title={['processing', 'queued'].includes(selectedJob.status) ? 'Available when processing finishes' : 'Delete transcription'} color="red" variant="default" size="xs">Delete</Button></div></div>
-              <div className="job-facts"><div className="job-fact"><span>MODEL</span><strong>{modelLabel(selectedJob.model)}</strong></div><div className="job-fact"><span>LANGUAGE</span><strong>{languageLabel(selectedJob.language)}</strong></div><div className="job-fact"><span>DURATION</span><strong>{selectedJob.duration ? formatDuration(selectedJob.duration) : ['processing', 'queued'].includes(selectedJob.status) ? 'Processing…' : '—'}</strong></div><div className="job-fact"><span>CREATED</span><strong>{dateLabel(selectedJob.created)}</strong></div></div>
-              {['error', 'interrupted'].includes(selectedJob.status) && <Alert className="error job-error" color="red" variant="light" role="alert"><div className="job-error-content"><div className="job-error-copy"><strong>{selectedJobError.title}</strong>{selectedJobError.detail && <span>{selectedJobError.detail}</span>}</div>{selectedJob.audio_available ? <Button className="retry-button" type="button" onClick={() => retryTranscription(selectedJob)} loading={retryingJobId === selectedJob.id || validatingKey} disabled={!settingsReady || Boolean(retryingJobId) || validatingKey || uploading} color="green" size="xs">{retryingJobId === selectedJob.id && uploadProgress !== null ? uploadProgress >= 100 ? 'Upload sent' : `Uploading ${uploadProgress}%` : 'Try again'}</Button> : <Button className="retry-button" type="button" onClick={chooseAnotherFile} color="green" size="xs">Choose another file</Button>}</div>{retryingJobId === selectedJob.id && uploadProgress !== null && <div className="retry-progress" role="progressbar" aria-label={uploadProgress >= 100 ? 'Audio uploaded; waiting for server response' : 'Retry upload progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><span style={{ width: `${uploadProgress}%` }} /></div>}</Alert>}
-              {['processing', 'queued'].includes(selectedJob.status) && <Paper className="processing" withBorder radius="md"><div className="processing-top"><div><div className="processing-title">{selectedJob.message || 'Transcription is running…'}</div><div className="processing-sub">{selectedJob.total_parts > 1 ? `Part ${selectedJob.current_part || 1} of ${selectedJob.total_parts} · working in the background.` : 'Working in the background. You can start another transcription.'}</div></div><div className="percent">{selectedJob.progress || 0}%</div></div><Progress className="progress-track" value={selectedJob.progress || 0} size={4} radius="xl" color="green" /></Paper>}
-              {!(['error', 'interrupted'].includes(selectedJob.status) && !selectedJob.audio_available) && <Paper className="audio-player-section" withBorder radius="md"><div className="audio-player-heading"><Title order={2}>Audio</Title></div>{selectedJob.audio_available ? <audio key={selectedJob.id} controls preload="metadata" src={transcriptionAudioURL(selectedJob.id)} /> : <div className="audio-unavailable">{['processing', 'queued'].includes(selectedJob.status) ? 'Preparing audio. The player will appear when it is ready.' : 'No audio was saved for this job. Start a new transcription and upload the original file to try again.'}</div>}</Paper>}
-              {selectedJob.status === 'complete' && selectedJob.transcript && <Paper className="result" withBorder radius="md"><div className="result-heading"><Title order={2}>Transcript</Title><div className="result-actions"><Button className="secondary-button" type="button" onClick={copyTranscript} variant="default" size="xs">{copyLabel}</Button><Button className="secondary-button dark" type="button" onClick={downloadTranscript} color="green" size="xs">Download .txt</Button></div></div><div className="transcript">{selectedJob.transcript}</div></Paper>}
-            </section>
-          ) : <section className="job-view"><div className="jobs-empty">Choose a transcription from the sidebar, or start a new one.</div></section>}
-          {globalError && <Alert className="error" color="red" variant="light" role="alert">{globalError}</Alert>}
+            <article className="page job" key={selectedJob.id}>
+              <h1>{jobName(selectedJob)}</h1>
+              <div className="job-body">
+                {['error', 'interrupted'].includes(selectedJob.status) && <div className="notice error job-error" role="alert">
+                  <div><strong>{selectedJobError.title}</strong>{selectedJobError.detail && <span>{selectedJobError.detail}</span>}</div>
+                  {selectedJob.audio_available ? <button type="button" className="button" onClick={() => retryTranscription(selectedJob)} disabled={!settingsReady || Boolean(retryingJobId) || validatingKey || uploading}>{retryingJobId === selectedJob.id ? uploadProgress !== null ? uploadProgress >= 100 ? 'Upload sent' : `Uploading ${uploadProgress}%` : 'Retrying…' : 'Try again'}</button> : <button type="button" className="button" onClick={chooseAnotherFile}>Choose another file</button>}
+                </div>}
+                {['processing', 'queued'].includes(selectedJob.status) && <div className="processing" aria-live="polite">
+                  <div className="processing-line"><span>{selectedJob.message || 'Transcription is running…'}</span><span>{selectedJob.progress || 0}%</span></div>
+                  <div className="bar" role="progressbar" aria-label="Transcription progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={selectedJob.progress || 0}><span style={{ width: `${selectedJob.progress || 0}%` }} /></div>
+                  <p className="hint">{selectedJob.total_parts > 1 ? `Part ${selectedJob.current_part || 1} of ${selectedJob.total_parts} · working in the background.` : 'Working in the background. You can start another transcription.'}</p>
+                </div>}
+                {selectedJob.audio_available ? <Player key={selectedJob.id} src={transcriptionAudioURL(selectedJob.id)} audioRef={audioRef} />
+                  : !['error', 'interrupted'].includes(selectedJob.status) && <p className="hint">{['processing', 'queued'].includes(selectedJob.status) ? 'Preparing audio. The player will appear when it is ready.' : 'No audio was saved for this job.'}</p>}
+                {hasTranscript && <Transcript text={selectedJob.transcript} onSeek={selectedJob.audio_available ? (seconds) => { const audio = audioRef.current; if (!audio) return; audio.currentTime = seconds; audio.play().catch(() => {}); } : undefined} />}
+              </div>
+              <dl className="properties" aria-label="Details">
+                <div><dt>Status</dt><dd><StatusIcon status={selectedJob.status} progress={selectedJob.progress} />{statusLabel(selectedJob.status)}</dd></div>
+                <div><dt>Model</dt><dd>{modelLabel(selectedJob.model)}</dd></div>
+                <div><dt>Language</dt><dd>{languageLabel(selectedJob.language)}</dd></div>
+                <div><dt>Duration</dt><dd>{selectedJob.duration ? formatDuration(selectedJob.duration) : ['processing', 'queued'].includes(selectedJob.status) ? 'Processing…' : '—'}</dd></div>
+                <div><dt>Created</dt><dd>{dateLabel(selectedJob.created)}</dd></div>
+                <div><dt>File</dt><dd title={selectedJob.filename}>{selectedJob.filename || 'Audio recording'}</dd></div>
+              </dl>
+            </article>
+          ) : <section className="page narrow"><p className="empty-note">Choose a transcription from the sidebar, or start a new one.</p></section>}
         </div>
       </main>
+
+      <CommandPalette opened={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
+      <Modal opened={Boolean(pendingDelete)} onClose={() => setPendingDelete(null)} withCloseButton={false} centered size={400} title={undefined} aria-label="Delete transcription" transitionProps={{ transition: 'pop', duration: 120 }}>
+        <h2 className="dialog-title">Delete “{pendingDelete ? jobName(pendingDelete) : ''}”?</h2>
+        <p className="hint">This also removes its transcript and saved audio.</p>
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={() => setPendingDelete(null)}>Cancel</button>
+          <button type="button" className="button danger" data-autofocus onClick={() => { deleteTranscription(pendingDelete); setPendingDelete(null); }}>Delete</button>
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -675,7 +765,7 @@ class AppErrorBoundary extends React.Component<React.PropsWithChildren, { error:
 }
 
 createRoot(document.getElementById('root')!).render(
-  <MantineProvider theme={theme}>
+  <MantineProvider theme={theme} defaultColorScheme="auto">
     <AppErrorBoundary><App /></AppErrorBoundary>
   </MantineProvider>,
 );

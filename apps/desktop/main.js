@@ -1,15 +1,11 @@
-// Desktop shell: runs the Go backend and a local whisper.cpp server as child
-// processes, and shows the web UI they serve in a window.
-const { app, BrowserWindow, dialog, shell } = require('electron');
+// Desktop shell: runs the Go backend as a child process and shows the web UI it
+// serves in a window.
+const { app, BrowserWindow, dialog, nativeTheme, shell } = require('electron');
 const { spawn } = require('node:child_process');
-const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
-const { Readable } = require('node:stream');
-const { pipeline } = require('node:stream/promises');
 
 const resources = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'resources');
-const MODEL_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin';
 
 const children = [];
 let window = null;
@@ -29,7 +25,7 @@ function freePort() {
 
 function start(name, args, { env = process.env, ...options } = {}) {
   const bin = path.join(resources, 'bin');
-  // The macOS build ships its own ffmpeg next to the servers; Linux uses the system's.
+  // The macOS build ships its own ffmpeg next to the server; Linux uses the system's.
   const child = spawn(path.join(bin, name), args, {
     stdio: 'inherit',
     ...options,
@@ -60,44 +56,6 @@ async function waitFor(url) {
   throw new Error('The transcription server did not start.');
 }
 
-// Downloads the Whisper model on first launch.
-async function ensureModel() {
-  const model = path.join(app.getPath('userData'), 'models', 'ggml-base.bin');
-  if (fs.existsSync(model)) return model;
-  fs.mkdirSync(path.dirname(model), { recursive: true });
-  const response = await fetch(MODEL_URL);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const total = Number(response.headers.get('content-length'));
-  let received = 0;
-  await pipeline(
-    Readable.fromWeb(response.body),
-    async function* (source) {
-      for await (const chunk of source) {
-        received += chunk.length;
-        if (total) window?.setProgressBar(received / total);
-        yield chunk;
-      }
-    },
-    fs.createWriteStream(`${model}.part`),
-  );
-  if (total && received !== total) throw new Error('The download was incomplete.');
-  fs.renameSync(`${model}.part`, model);
-  window?.setProgressBar(-1);
-  return model;
-}
-
-async function startWhisper(port) {
-  const model = await ensureModel();
-  if (quitting) return;
-  // --convert writes temporary files to the working directory.
-  const cwd = path.join(app.getPath('temp'), 'clearword-whisper');
-  fs.mkdirSync(cwd, { recursive: true });
-  start('whisper-server', [
-    '--host', '127.0.0.1', '--port', String(port), '--model', model,
-    '--no-gpu', '--no-timestamps', '--convert',
-  ], { cwd });
-}
-
 async function hasActiveJobs() {
   try {
     const jobs = await (await fetch(`${baseURL}/api/jobs`)).json();
@@ -108,7 +66,18 @@ async function hasActiveJobs() {
 }
 
 function createWindow() {
-  window = new BrowserWindow({ width: 1200, height: 840, autoHideMenuBar: true, title: 'Clearword' });
+  window = new BrowserWindow({
+    width: 1200,
+    height: 840,
+    minWidth: 760,
+    minHeight: 520,
+    autoHideMenuBar: true,
+    title: 'Clearword',
+    // Matches the page background, so there is no flash while it loads.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e0f11' : '#f6f6f7',
+    // macOS: the traffic lights sit on the sidebar instead of a title bar.
+    ...(process.platform === 'darwin' && { titleBarStyle: 'hiddenInset' }),
+  });
   window.on('closed', () => { window = null; });
   // Links such as "Get an API key" open in the user's browser.
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -140,7 +109,7 @@ function createWindow() {
 }
 
 async function main() {
-  const [port, whisperPort] = [await freePort(), await freePort()];
+  const port = await freePort();
   baseURL = `http://127.0.0.1:${port}`;
   start('clearword', [], {
     env: {
@@ -149,16 +118,10 @@ async function main() {
       PORT: String(port),
       DATA_DIR: path.join(app.getPath('userData'), 'data'),
       WEB_DIR: path.join(resources, 'web'),
-      WHISPER_URL: `http://127.0.0.1:${whisperPort}`,
     },
   });
   await waitFor(`${baseURL}/api/jobs`);
   createWindow();
-  // The cloud providers work without Whisper, so a failure here is not fatal.
-  startWhisper(whisperPort).catch((error) => {
-    window?.setProgressBar(-1);
-    dialog.showErrorBox('Clearword', `Local Whisper is unavailable: the model could not be downloaded (${error.message}). Restart Clearword to try again.`);
-  });
 }
 
 if (!app.requestSingleInstanceLock()) {

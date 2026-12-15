@@ -22,7 +22,6 @@ const (
 	KeyRateLimited
 	KeyUnavailable
 	KeyUnexpected
-	KeyLocal
 )
 
 type KeyCheck struct {
@@ -62,10 +61,6 @@ func (s *Settings) ValidateAPIKey(ctx context.Context) (KeyCheck, error) {
 		return KeyCheck{}, err
 	}
 	check := KeyCheck{Provider: settings.Provider}
-	if settings.Provider == domain.ProviderLocal {
-		check.Status = KeyLocal
-		return check, nil
-	}
 	key := strings.TrimSpace(settings.APIKey)
 	if settings.Provider == domain.ProviderAssemblyAI {
 		key = strings.TrimSpace(settings.AssemblyAIKey)
