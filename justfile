@@ -9,7 +9,7 @@ build-frontend:
 # Bundle the frontend and start the local transcription server.
 run: build-frontend
     APP_PORT="${PORT:-8766}" docker compose up -d --wait caddy whisper
-    cd apps/backend && WEB_DIR=../frontend/web WHISPER_URL="http://127.0.0.1:5052" go run -buildvcs=false .
+    cd apps/backend && DATA_DIR=../../data WEB_DIR=../frontend/web WHISPER_URL="http://127.0.0.1:5052" go run -buildvcs=false ./cmd/clearword
 
 # Build and run the Docker Compose stack in the foreground.
 docker-up:

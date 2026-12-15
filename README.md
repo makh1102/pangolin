@@ -45,6 +45,7 @@ npx nx run backend:build
 ```
 
 Open [http://clearword.localhost](http://clearword.localhost) after starting the app.
+The backend follows dependency-injected boundaries: `cmd/clearword` wires runtime configuration and adapters; `internal/httpapi` handles HTTP; `internal/application` owns settings and job use cases; `internal/storage/sqlite` owns persistence; `internal/transcription` handles media processing and provider integrations; and `internal/domain` contains provider/model rules.
 
 ## Local transcription
 
