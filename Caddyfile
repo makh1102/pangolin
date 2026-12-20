@@ -1,3 +1,0 @@
-http://clearword.localhost {
-	reverse_proxy 127.0.0.1:{$APP_PORT}
-}

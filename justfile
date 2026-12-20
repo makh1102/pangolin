@@ -6,24 +6,7 @@ setup:
 build-frontend:
     npx nx run frontend:build
 
-# Bundle the frontend and start the local transcription server.
-run: build-frontend
-    APP_PORT="${PORT:-8766}" docker compose up -d --wait caddy
-    cd apps/backend && DATA_DIR=../../data WEB_DIR=../frontend/web go run -buildvcs=false ./cmd/clearword
-
-# Build and run the Docker Compose stack in the foreground.
-docker-up:
-    docker compose up -d --build
-
-# Stop the Docker Compose stack while keeping its persistent data volume.
-docker-down:
-    docker compose down --remove-orphans
-
-# Follow logs from the frontend and backend containers.
-docker-logs:
-    docker compose logs --follow
-
-# Run the desktop app (no Docker needed).
+# Run the desktop app.
 desktop: _desktop-resources
     cd apps/desktop && npm start
 

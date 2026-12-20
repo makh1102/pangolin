@@ -10,30 +10,15 @@
         "command": "mkdir -p ../../dist/apps/backend && go build -buildvcs=false -o ../../dist/apps/backend/clearword ./cmd/clearword",
         "cwd": "apps/backend"
       },
-      "outputs": ["{workspaceRoot}/dist/apps/backend"]
+      "outputs": [
+        "{workspaceRoot}/dist/apps/backend"
+      ]
     },
     "test": {
       "executor": "nx:run-commands",
       "options": {
         "command": "go test ./...",
         "cwd": "apps/backend"
-      }
-    },
-    "serve": {
-      "executor": "nx:run-commands",
-      "dependsOn": [
-        {
-          "target": "build",
-          "projects": ["frontend"]
-        }
-      ],
-      "options": {
-        "command": "go run -buildvcs=false ./cmd/clearword",
-        "cwd": "apps/backend",
-        "env": {
-          "DATA_DIR": "../../data",
-          "WEB_DIR": "../frontend/web"
-        }
       }
     }
   }
