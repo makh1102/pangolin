@@ -81,6 +81,10 @@ kbd { font: 500 11px var(--font); color: var(--faint); border: 1px solid var(--b
 .brand:hover { text-decoration: none; }
 .brand-mark { width: 22px; height: 22px; border-radius: 6px; display: block; }
 .sidebar-actions, .sidebar-bottom { display: flex; flex-direction: column; gap: 1px; }
+.section-tabs { display: flex; gap: 2px; margin: 4px 0 8px; padding: 2px; border-radius: 8px; background: var(--hover); }
+.section-tabs button { flex: 1; min-width: 0; padding: 5px 6px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 500; line-height: 1.2; }
+.section-tabs button:hover { color: var(--text); }
+.section-tabs button[aria-selected='true'] { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
 .nav-item { display: flex; align-items: center; gap: 9px; width: 100%; flex: none; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-weight: 500; text-align: left; transition: background .12s; }
 .nav-item:hover { background: var(--hover); color: var(--text); }
 .nav-item[aria-current='page'] { background: var(--active); color: var(--text); }

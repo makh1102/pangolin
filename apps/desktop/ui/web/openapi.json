@@ -42,6 +42,35 @@
         }
       }
     },
+    "/api/v1/auth/chatgpt": {
+      "get": {
+        "operationId": "getChatGPTAuth",
+        "summary": "Read the ChatGPT subscription sign-in status",
+        "responses": {
+          "200": { "description": "Sign-in status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChatGPTStatus" } } } },
+          "500": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "signOutChatGPT",
+        "summary": "Sign out of ChatGPT and delete the stored tokens",
+        "responses": {
+          "200": { "description": "Signed out", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChatGPTStatus" } } } },
+          "500": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/auth/chatgpt/login": {
+      "post": {
+        "operationId": "startChatGPTLogin",
+        "summary": "Start a ChatGPT sign-in and return the browser URL to open",
+        "responses": {
+          "200": { "description": "Sign-in URL", "content": { "application/json": { "schema": { "type": "object", "properties": { "url": { "type": "string" } }, "required": ["url"] } } } },
+          "409": { "$ref": "#/components/responses/Error" },
+          "500": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/v1/transcriptions": {
       "post": {
         "operationId": "createTranscription",
@@ -141,6 +170,7 @@
         },
         "required": ["provider", "api_key", "assemblyai_api_key", "model", "language", "prompt"]
       },
+      "ChatGPTStatus": { "type": "object", "properties": { "connected": { "type": "boolean" }, "email": { "type": "string" }, "plan": { "type": "string" }, "pending": { "type": "boolean" } }, "required": ["connected", "pending"] },
       "ValidationResult": { "type": "object", "properties": { "valid": { "type": "boolean", "const": true }, "message": { "type": "string" } }, "required": ["valid", "message"] },
       "Job": {
         "type": "object",

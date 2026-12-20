@@ -12,6 +12,7 @@ import '../web/styles.css';
 
 type Config = components['schemas']['Config'];
 type Job = components['schemas']['Job'];
+type ChatGPTStatus = components['schemas']['ChatGPTStatus'];
 
 const DEFAULT_MODEL = 'gpt-4o-transcribe-diarize';
 const ASSEMBLY_MODEL = 'assemblyai-universal-2';
@@ -127,6 +128,11 @@ function App() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [selectedJobId, setSelectedJobId] = useState(null);
   const [view, setView] = useState('new');
+  const [section, setSection] = useState<'transcriptions' | 'studying'>('transcriptions');
+  const [chatgpt, setChatgpt] = useState<ChatGPTStatus | null>(null);
+  const [chatgptWaiting, setChatgptWaiting] = useState(false);
+  const [chatgptBusy, setChatgptBusy] = useState(false);
+  const [chatgptError, setChatgptError] = useState('');
   const [file, setFile] = useState(null);
   const [fileName, setFileName] = useState('');
   const [audioDuration, setAudioDuration] = useState(null);
@@ -192,6 +198,50 @@ function App() {
       setGlobalError(cause.message);
     }
   }, [fetchJob]);
+
+  // Load the ChatGPT sign-in status in Studying, and poll while a browser sign-in is open.
+  useEffect(() => {
+    if (section !== 'studying') return;
+    let cancelled = false;
+    const load = () => apiData(api.GET('/api/v1/auth/chatgpt', { cache: 'no-store' }), 'Could not check the ChatGPT sign-in.')
+      .then((status) => {
+        if (cancelled) return;
+        setChatgpt(status);
+        if (status.connected || !status.pending) setChatgptWaiting(false);
+      })
+      .catch((cause) => { if (!cancelled) setChatgptError(cause.message); });
+    load();
+    if (!chatgptWaiting) return () => { cancelled = true; };
+    const timer = window.setInterval(load, 2000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [section, chatgptWaiting]);
+
+  async function signInChatGPT() {
+    setChatgptBusy(true);
+    setChatgptError('');
+    try {
+      const { url } = await apiData(api.POST('/api/v1/auth/chatgpt/login'), 'Could not start the ChatGPT sign-in.');
+      window.open(url, '_blank');
+      setChatgptWaiting(true);
+    } catch (cause) {
+      setChatgptError(cause instanceof Error ? cause.message : 'Could not start the ChatGPT sign-in.');
+    } finally {
+      setChatgptBusy(false);
+    }
+  }
+
+  async function signOutChatGPT() {
+    setChatgptBusy(true);
+    setChatgptError('');
+    try {
+      setChatgpt(await apiData(api.DELETE('/api/v1/auth/chatgpt'), 'Could not sign out of ChatGPT.'));
+      setChatgptWaiting(false);
+    } catch (cause) {
+      setChatgptError(cause instanceof Error ? cause.message : 'Could not sign out of ChatGPT.');
+    } finally {
+      setChatgptBusy(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -614,6 +664,11 @@ function App() {
     <div className={`shell${isMacDesktop ? ' mac-desktop' : ''}`}>
       <aside className="sidebar" aria-label="Transcription navigation">
         <Brand />
+        <div className="section-tabs" role="tablist" aria-label="Sections">
+          <button type="button" role="tab" aria-selected={section === 'transcriptions'} onClick={() => setSection('transcriptions')}>Transcription</button>
+          <button type="button" role="tab" aria-selected={section === 'studying'} onClick={() => setSection('studying')}>Studying</button>
+        </div>
+        {section === 'transcriptions' ? <>
         <div className="sidebar-actions">
           <button type="button" className="nav-item" onClick={openNewTranscription} aria-current={view === 'new' ? 'page' : undefined}><Icon name="plus" /><span>New transcription</span><kbd>C</kbd></button>
           <button type="button" className="nav-item" onClick={() => setPaletteOpen(true)}><Icon name="search" /><span>Search</span><kbd>{MOD}K</kbd></button>
@@ -633,6 +688,7 @@ function App() {
             );
           }) : <p className="empty-note">No transcriptions yet.</p>}
         </nav>
+        </> : <div className="jobs-list" />}
         <div className="sidebar-bottom">
           <button type="button" className="nav-item" onClick={openSettings} aria-current={view === 'settings' ? 'page' : undefined}><Icon name="settings" /><span>Settings</span></button>
           <p className="privacy-note">Key stored locally · audio is sent to {providerName}.</p>
@@ -642,9 +698,14 @@ function App() {
       <main className="main">
         <header className="topbar">
           <div className="crumbs">
-            {view === 'job' && selectedJob ? <><span>Transcriptions</span><i>›</i><strong>{jobName(selectedJob)}</strong></> : <strong>{view === 'settings' ? 'Settings' : view === 'new' ? 'New transcription' : 'Transcriptions'}</strong>}
+            {section === 'transcriptions' && view === 'job' && selectedJob ? <><span>Transcriptions</span><i>›</i><strong>{jobName(selectedJob)}</strong></> : <strong>{view === 'settings' ? 'Settings' : section === 'studying' ? 'Studying' : view === 'new' ? 'New transcription' : 'Transcriptions'}</strong>}
           </div>
-          {view === 'job' && selectedJob && <div className="topbar-actions">
+          {section === 'studying' && view !== 'settings' && <div className="topbar-actions">
+            {chatgpt?.connected
+              ? <button type="button" className="ghost" onClick={signOutChatGPT} disabled={chatgptBusy} title="Sign out of ChatGPT"><span>{chatgpt.email || 'ChatGPT'}{chatgpt.plan ? ` · ${chatgpt.plan}` : ''} · Sign out</span></button>
+              : <button type="button" className="button" onClick={signInChatGPT} disabled={chatgptBusy || chatgptWaiting || !chatgpt}>{chatgptWaiting ? 'Waiting for browser…' : 'Sign in with ChatGPT'}</button>}
+          </div>}
+          {section === 'transcriptions' && view === 'job' && selectedJob && <div className="topbar-actions">
             {hasTranscript && <>
               <button type="button" className="ghost" onClick={copyTranscript}><Icon name={copyLabel === 'Copied' ? 'check' : 'copy'} /><span aria-live="polite">{copyLabel === 'Copied' ? 'Copied' : 'Copy'}</span></button>
               <button type="button" className="ghost" onClick={downloadTranscript} title="Download .txt"><Icon name="download" /><span>Export</span></button>
@@ -655,7 +716,14 @@ function App() {
 
         <div className="content">
           {globalError && <div className="notice error" role="alert">{globalError}</div>}
-          {view === 'new' ? (
+          {section === 'studying' && view !== 'settings' ? (
+            <section className="page narrow" key="studying">
+              <h1>Studying</h1>
+              <p className="hint">Studying is coming soon.</p>
+              {chatgptError && <div className="notice error" role="alert">{chatgptError}</div>}
+              <p className="hint">{chatgpt?.connected ? 'Study features will use your ChatGPT subscription.' : 'Sign in with ChatGPT to use your subscription for study features. Otherwise the OpenAI API key from Settings is used.'}</p>
+            </section>
+          ) : view === 'new' ? (
             <form className="page narrow" key="new" onSubmit={submitTranscription}>
               <h1>New transcription</h1>
               <p className="lede">Drop in an audio or video file.</p>

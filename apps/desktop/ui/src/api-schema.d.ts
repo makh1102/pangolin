@@ -39,6 +39,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/chatgpt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the ChatGPT subscription sign-in status */
+        get: operations["getChatGPTAuth"];
+        put?: never;
+        post?: never;
+        /** Sign out of ChatGPT and delete the stored tokens */
+        delete: operations["signOutChatGPT"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/chatgpt/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a ChatGPT sign-in and return the browser URL to open */
+        post: operations["startChatGPTLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transcriptions": {
         parameters: {
             query?: never;
@@ -126,6 +161,12 @@ export interface components {
             model: "gpt-4o-transcribe-diarize" | "gpt-4o-transcribe" | "assemblyai-universal-2" | "assemblyai-universal-3-5-pro" | "assemblyai-universal-2-diarize" | "assemblyai-universal-3-5-pro-diarize";
             language: string;
             prompt: string;
+        };
+        ChatGPTStatus: {
+            connected: boolean;
+            email?: string;
+            plan?: string;
+            pending: boolean;
         };
         ValidationResult: {
             /** @constant */
@@ -248,6 +289,72 @@ export interface operations {
             403: components["responses"]["Error"];
             429: components["responses"]["Error"];
             502: components["responses"]["Error"];
+        };
+    };
+    getChatGPTAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sign-in status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatGPTStatus"];
+                };
+            };
+            500: components["responses"]["Error"];
+        };
+    };
+    signOutChatGPT: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatGPTStatus"];
+                };
+            };
+            500: components["responses"]["Error"];
+        };
+    };
+    startChatGPTLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sign-in URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                    };
+                };
+            };
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
         };
     };
     listTranscriptions: {
