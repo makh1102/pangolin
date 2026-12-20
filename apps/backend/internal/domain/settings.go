@@ -64,7 +64,7 @@ func IsAssemblyDiarizationModel(model string) bool {
 func ValidProviderModel(provider, model string) bool {
 	switch provider {
 	case ProviderOpenAI:
-		return model == "gpt-4o-transcribe" || model == "whisper-1" || model == DefaultModel
+		return model == "gpt-4o-transcribe" || model == DefaultModel
 	case ProviderAssemblyAI:
 		return IsAssemblyModel(model)
 	default:

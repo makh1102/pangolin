@@ -26,13 +26,13 @@ func TestSettingsSaveNormalizesAndValidates(t *testing.T) {
 	repository := &settingsMemory{}
 	settings := NewSettings(repository, nil)
 	input := domain.Settings{
-		Provider: domain.ProviderOpenAI, Model: "whisper-1", APIKey: "  secret  ", Language: " en ", Prompt: "  names  ",
+		Provider: domain.ProviderOpenAI, Model: "gpt-4o-transcribe", APIKey: "  secret  ", Language: " en ", Prompt: "  names  ",
 	}
 	got, err := settings.Save(input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := domain.Settings{Provider: domain.ProviderOpenAI, Model: "whisper-1", APIKey: "secret", Language: "en", Prompt: "names"}
+	want := domain.Settings{Provider: domain.ProviderOpenAI, Model: "gpt-4o-transcribe", APIKey: "secret", Language: "en", Prompt: "names"}
 	if got != want || repository.value != want {
 		t.Fatalf("saved settings = %#v, repository has %#v; want %#v", got, repository.value, want)
 	}

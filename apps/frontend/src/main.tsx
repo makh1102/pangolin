@@ -18,7 +18,7 @@ const ASSEMBLY_MODEL = 'assemblyai-universal-2';
 const ASSEMBLY_PRO_MODEL = 'assemblyai-universal-3-5-pro';
 const ASSEMBLY_DIARIZED_MODEL = 'assemblyai-universal-2-diarize';
 const ASSEMBLY_PRO_DIARIZED_MODEL = 'assemblyai-universal-3-5-pro-diarize';
-const MODEL_COST_PER_MINUTE = { 'gpt-4o-transcribe': 0.006, 'whisper-1': 0.006, [DEFAULT_MODEL]: null };
+const MODEL_COST_PER_MINUTE = { 'gpt-4o-transcribe': 0.006, [DEFAULT_MODEL]: null };
 const ASSEMBLYAI_MODEL_COST_PER_HOUR = { [ASSEMBLY_MODEL]: 0.15, [ASSEMBLY_PRO_MODEL]: 0.21, [ASSEMBLY_DIARIZED_MODEL]: 0.17, [ASSEMBLY_PRO_DIARIZED_MODEL]: 0.23 };
 const ASSEMBLYAI_PRICING_URL = 'https://www.assemblyai.com/pricing/';
 const ASSEMBLYAI_MODELS = [
@@ -30,7 +30,6 @@ const ASSEMBLYAI_MODELS = [
 const MODELS = [
   [DEFAULT_MODEL, 'GPT-4o · Speaker diarization'],
   ['gpt-4o-transcribe', 'GPT-4o · Highest accuracy, no labels'],
-  ['whisper-1', 'Whisper · Classic'],
 ];
 const LANGUAGES = [
   ['auto', 'Auto-detect'], ['en', 'English'], ['fr', 'French'], ['es', 'Spanish'], ['de', 'German'],

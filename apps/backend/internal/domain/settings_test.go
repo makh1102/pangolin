@@ -9,12 +9,12 @@ func TestValidProviderModel(t *testing.T) {
 		valid    bool
 	}{
 		{ProviderOpenAI, "gpt-4o-transcribe", true},
-		{ProviderOpenAI, "whisper-1", true},
+		{ProviderOpenAI, "whisper-1", false},
 		{ProviderOpenAI, DefaultModel, true},
 		{ProviderOpenAI, AssemblyModelUniversal2, false},
 		{ProviderAssemblyAI, AssemblyModelUniversal2, true},
 		{ProviderAssemblyAI, AssemblyModelUniversal35ProDiarized, true},
-		{ProviderAssemblyAI, "whisper-1", false},
+		{ProviderAssemblyAI, "gpt-4o-transcribe", false},
 		{"unknown", "whisper-1", false},
 	}
 	for _, test := range tests {

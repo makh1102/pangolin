@@ -38,7 +38,7 @@ func TestConfigEndpointUsesSettingsRepository(t *testing.T) {
 	if !strings.Contains(response.Body.String(), `"provider":"openai"`) || !strings.Contains(response.Body.String(), `"model":"gpt-4o-transcribe-diarize"`) {
 		t.Fatalf("GET /api/config body = %s", response.Body.String())
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/config", strings.NewReader(`{"provider":"openai","model":"whisper-1","language":" en "}`))
+	request := httptest.NewRequest(http.MethodPost, "/api/config", strings.NewReader(`{"provider":"openai","model":"gpt-4o-transcribe","language":" en "}`))
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"language":"en"`) {
@@ -60,7 +60,7 @@ func TestAudioEndpointSupportsByteRanges(t *testing.T) {
 	defer store.Close()
 	const id = "00112233445566778899aabbccddeeff"
 	if err := store.CreateJob(id, map[string]any{
-		"status": "complete", "filename": "voice.mp3", "name": "Voice", "file_size": int64(6), "model": "whisper-1", "language": "",
+		"status": "complete", "filename": "voice.mp3", "name": "Voice", "file_size": int64(6), "model": "gpt-4o-transcribe", "language": "",
 	}); err != nil {
 		t.Fatal(err)
 	}

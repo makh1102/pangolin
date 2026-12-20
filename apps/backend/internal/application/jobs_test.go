@@ -27,7 +27,7 @@ func TestSubmitPersistsAndDispatchesJob(t *testing.T) {
 	jobs := application.NewJobs(store, recordedTranscription{started: started})
 	submission := application.Submission{
 		ID: "00112233445566778899aabbccddeeff", Source: "/tmp/source", Work: "/tmp/work",
-		APIKey: "secret", Provider: "openai", Model: "whisper-1", Language: "en", Prompt: "names",
+		APIKey: "secret", Provider: "openai", Model: "gpt-4o-transcribe", Language: "en", Prompt: "names",
 		Filename: "voice.mp3", Name: "Voice", FileSize: 100,
 	}
 	if err := jobs.Submit(submission); err != nil {
@@ -37,7 +37,7 @@ func TestSubmitPersistsAndDispatchesJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if job["status"] != "processing" || job["name"] != "Voice" || job["model"] != "whisper-1" {
+	if job["status"] != "processing" || job["name"] != "Voice" || job["model"] != "gpt-4o-transcribe" {
 		t.Fatalf("persisted job = %#v", job)
 	}
 	select {
