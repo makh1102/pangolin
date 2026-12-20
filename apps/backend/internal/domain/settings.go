@@ -16,6 +16,9 @@ const (
 
 	DefaultModel = "gpt-4o-transcribe-diarize"
 
+	// DefaultLLMModel is used for chat requests that do not name a model.
+	DefaultLLMModel = "gpt-4o-mini"
+
 	AssemblyModelUniversal2             = "assemblyai-universal-2"
 	AssemblyModelUniversal35Pro         = "assemblyai-universal-3-5-pro"
 	AssemblyModelUniversal2Diarized     = "assemblyai-universal-2-diarize"
@@ -33,6 +36,29 @@ type Settings struct {
 
 func DefaultSettings() Settings {
 	return Settings{Provider: ProviderOpenAI, Model: DefaultModel}
+}
+
+// LLMModels is the fixed allowlist of chat models, default first. All accept
+// the temperature parameter, unlike OpenAI's reasoning models.
+var LLMModels = []string{DefaultLLMModel, "gpt-4o", "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano"}
+
+// ChatGPTModels is the allowlist used when calls run on a ChatGPT subscription
+// instead of an API key. Default first.
+var ChatGPTModels = []string{DefaultChatGPTModel, "gpt-6-sol", "gpt-5.5"}
+
+const DefaultChatGPTModel = "gpt-6-luna"
+
+func ValidLLMModel(model string) bool { return contains(LLMModels, model) }
+
+func ValidChatGPTModel(model string) bool { return contains(ChatGPTModels, model) }
+
+func contains(list []string, value string) bool {
+	for _, item := range list {
+		if value == item {
+			return true
+		}
+	}
+	return false
 }
 
 func ValidProvider(provider string) bool {

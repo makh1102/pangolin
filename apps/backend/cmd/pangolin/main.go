@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"pangolin/internal/application"
+	"pangolin/internal/chatgpt"
 	"pangolin/internal/config"
 	"pangolin/internal/httpapi"
+	"pangolin/internal/llm"
 	"pangolin/internal/storage/sqlite"
 	"pangolin/internal/transcription"
 )
@@ -43,7 +45,9 @@ func run() error {
 	processor := transcription.NewProcessor(store, store)
 	jobs := application.NewJobs(store, processor)
 	settings := application.NewSettings(store, transcription.NewAPIKeyValidator(nil))
-	handler, err := httpapi.New(settings, jobs, runtime.WebDir)
+	chatgptAuth := chatgpt.NewAuth(store, nil)
+	chat := application.NewLLM(store, llm.NewOpenAI(nil), chatgpt.NewClient(chatgptAuth, nil))
+	handler, err := httpapi.New(settings, jobs, chat, chatgptAuth, runtime.WebDir)
 	if err != nil {
 		return fmt.Errorf("configure HTTP server: %w", err)
 	}

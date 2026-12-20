@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"pangolin/internal/application"
+	"pangolin/internal/chatgpt"
 	"pangolin/internal/domain"
 )
 
@@ -28,14 +29,28 @@ type JobUseCases interface {
 	OpenAudio(string) (application.AudioFile, error)
 }
 
+type LLMUseCases interface {
+	Chat(context.Context, application.ChatRequest) (application.ChatResult, error)
+	Models() (application.LLMModels, error)
+}
+
+// ChatGPTAuth manages the optional ChatGPT subscription sign-in.
+type ChatGPTAuth interface {
+	Status() (chatgpt.Status, error)
+	StartLogin() (string, error)
+	Logout() error
+}
+
 type Server struct {
 	settings SettingsUseCases
 	jobs     JobUseCases
+	llm      LLMUseCases
+	chatgpt  ChatGPTAuth
 	webDir   string
 }
 
-func New(settings SettingsUseCases, jobs JobUseCases, webDir string) (http.Handler, error) {
-	return (&Server{settings: settings, jobs: jobs, webDir: webDir}).Handler()
+func New(settings SettingsUseCases, jobs JobUseCases, llm LLMUseCases, chatgptAuth ChatGPTAuth, webDir string) (http.Handler, error) {
+	return (&Server{settings: settings, jobs: jobs, llm: llm, chatgpt: chatgptAuth, webDir: webDir}).Handler()
 }
 
 func (s *Server) Handler() (http.Handler, error) {
@@ -44,6 +59,10 @@ func (s *Server) Handler() (http.Handler, error) {
 	mux.HandleFunc("/api/config/validate", s.validateAPIKeyHandler)
 	mux.HandleFunc("/api/jobs", s.jobsHandler)
 	mux.HandleFunc("/api/jobs/", s.jobHandler)
+	mux.HandleFunc("/api/v1/llm/chat", s.chatHandler)
+	mux.HandleFunc("/api/v1/llm/models", s.llmModelsHandler)
+	mux.HandleFunc("/api/v1/auth/chatgpt", s.chatgptStatusHandler)
+	mux.HandleFunc("/api/v1/auth/chatgpt/login", s.chatgptLoginHandler)
 	mux.HandleFunc("/api/v1/transcriptions", s.v1CollectionHandler)
 	mux.HandleFunc("/api/v1/transcriptions/", s.v1JobHandler)
 	webDir := s.webDir

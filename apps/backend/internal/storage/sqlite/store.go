@@ -1,7 +1,9 @@
 package sqlite
 
 import (
+	"crypto/rand"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"pangolin/internal/application"
+	"pangolin/internal/chatgpt"
 	"pangolin/internal/domain"
 	_ "modernc.org/sqlite"
 )
@@ -311,4 +314,57 @@ func valueOr(values map[string]any, key string, fallback any) any {
 		return value
 	}
 	return fallback
+}
+
+const chatGPTAuthKey = "chatgpt_auth"
+
+func (s *Store) LoadChatGPTAuth() (chatgpt.Credentials, bool, error) {
+	var value string
+	err := s.db.QueryRow(`SELECT setting_value FROM settings WHERE setting_key=?`, chatGPTAuthKey).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return chatgpt.Credentials{}, false, nil
+	}
+	if err != nil {
+		return chatgpt.Credentials{}, false, err
+	}
+	var creds chatgpt.Credentials
+	if err := json.Unmarshal([]byte(value), &creds); err != nil {
+		return chatgpt.Credentials{}, false, err
+	}
+	return creds, true, nil
+}
+
+func (s *Store) SaveChatGPTAuth(creds chatgpt.Credentials) error {
+	raw, err := json.Marshal(creds)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value`, chatGPTAuthKey, string(raw))
+	return err
+}
+
+func (s *Store) DeleteChatGPTAuth() error {
+	_, err := s.db.Exec(`DELETE FROM settings WHERE setting_key=?`, chatGPTAuthKey)
+	return err
+}
+
+func (s *Store) ChatGPTHostID() (string, error) {
+	var value string
+	err := s.db.QueryRow(`SELECT setting_value FROM settings WHERE setting_key='chatgpt_host_id'`).Scan(&value)
+	if err == nil {
+		return value, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	value = fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+	if _, err := s.db.Exec(`INSERT INTO settings(setting_key,setting_value) VALUES('chatgpt_host_id',?) ON CONFLICT(setting_key) DO NOTHING`, value); err != nil {
+		return "", err
+	}
+	return value, nil
 }

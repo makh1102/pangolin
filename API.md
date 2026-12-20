@@ -65,6 +65,32 @@ Delete a finished transcription and its saved audio with `DELETE`. Active jobs c
 curl -X DELETE http://127.0.0.1:8766/api/v1/transcriptions/0123456789abcdef0123456789abcdef
 ```
 
+## LLM chat
+
+Backend features that need a language model (for example study aids built on transcripts) call OpenAI with the **OpenAI API key saved in Settings**; it is read on each request, so no extra configuration is needed. The key is used even when AssemblyAI is the selected transcription provider, as long as an OpenAI key is saved.
+
+```sh
+curl -X POST http://127.0.0.1:8766/api/v1/llm/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Summarize: ..."}]}'
+```
+
+Request fields: `messages` (required; roles `system`, `user`, `assistant`), `model` (optional; defaults to `gpt-4o-mini`; must be one of `gpt-4o-mini`, `gpt-4o`, `gpt-4.1`, `gpt-4.1-mini`, `gpt-4.1-nano`, also listed by `GET /api/v1/llm/models`), `temperature` (optional, 0-2), and `max_tokens` (optional).
+
+Response: `{"model":"...","content":"...","finish_reason":"stop","usage":{"prompt_tokens":0,"completion_tokens":0,"total_tokens":0}}`.
+
+### Sign in with ChatGPT (optional)
+
+Instead of an API key, calls can run on a ChatGPT subscription. The Studying page has a **Sign in with ChatGPT** button. When signed in, the subscription takes priority over the saved API key and the model allowlist changes (`gpt-6-luna` default, `gpt-6-sol`, `gpt-5.5`). `GET /api/v1/llm/models` reports the active `source` (`chatgpt`, `api_key` or `none`), `default` and `models`.
+
+- `POST /api/v1/auth/chatgpt/login` returns `{"url": "..."}` to open in a browser. While signing in, the app listens briefly on a random `127.0.0.1` port for the redirect.
+- `GET /api/v1/auth/chatgpt` returns `{"connected", "email", "pending"}`.
+- `DELETE /api/v1/auth/chatgpt` signs out and deletes the stored tokens.
+
+The sign-in is the same "token sharing" flow T3 Code uses: OAuth with PKCE at `auth.openai.com`, registering Pangolin as a third-party agent and requesting the `chatgpt.tokens.use.direct` scope. The token is then sent as a bearer to the public `https://api.openai.com/v1/responses`. Which models work depends on the subscription. `temperature` is ignored on this path. Tokens are stored locally in the app database.
+
+Errors: `400` for invalid input or no saved key, `401`/`403`/`429` when OpenAI rejects or rate-limits the key, and `502` when OpenAI is unreachable or failing.
+
 ## Limits and errors
 
 - Uploads are limited to 20 GB.

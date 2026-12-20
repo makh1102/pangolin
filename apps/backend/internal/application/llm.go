@@ -1,0 +1,158 @@
+package application
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"pangolin/internal/domain"
+)
+
+const (
+	maxChatMessages     = 100
+	maxChatContentRunes = 400_000
+)
+
+var (
+	ErrLLMKeyMissing   = errors.New("no OpenAI API key is saved and ChatGPT is not signed in")
+	ErrLLMUnavailable  = errors.New("could not reach OpenAI")
+	ErrLLMInvalidInput = errors.New("invalid chat request")
+)
+
+type ChatMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+type ChatRequest struct {
+	Model       string        `json:"model,omitempty"`
+	Messages    []ChatMessage `json:"messages"`
+	Temperature *float64      `json:"temperature,omitempty"`
+	MaxTokens   int           `json:"max_tokens,omitempty"`
+}
+
+type ChatUsage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+	TotalTokens      int `json:"total_tokens"`
+}
+
+type ChatResult struct {
+	Model        string    `json:"model"`
+	Content      string    `json:"content"`
+	FinishReason string    `json:"finish_reason"`
+	Usage        ChatUsage `json:"usage"`
+}
+
+// LLMError is returned by an LLMClient when the provider answers with an error.
+type LLMError struct {
+	Status  int
+	Message string
+}
+
+func (e *LLMError) Error() string { return e.Message }
+
+type LLMClient interface {
+	Chat(ctx context.Context, apiKey string, request ChatRequest) (ChatResult, error)
+}
+
+// SubscriptionClient runs chat requests on a signed-in ChatGPT subscription.
+type SubscriptionClient interface {
+	Connected() bool
+	Chat(ctx context.Context, request ChatRequest) (ChatResult, error)
+}
+
+type LLMModels struct {
+	Source  string   `json:"source"` // "chatgpt", "api_key" or "none"
+	Default string   `json:"default"`
+	Models  []string `json:"models"`
+}
+
+// LLM runs language-model calls. A signed-in ChatGPT subscription takes
+// priority; otherwise the OpenAI key saved in Settings is used. Both are read
+// on every call so changes apply immediately.
+type LLM struct {
+	repository   SettingsRepository
+	client       LLMClient
+	subscription SubscriptionClient
+}
+
+func NewLLM(repository SettingsRepository, client LLMClient, subscription SubscriptionClient) *LLM {
+	return &LLM{repository: repository, client: client, subscription: subscription}
+}
+
+func (l *LLM) subscribed() bool { return l.subscription != nil && l.subscription.Connected() }
+
+func (l *LLM) Models() (LLMModels, error) {
+	if l.subscribed() {
+		return LLMModels{Source: "chatgpt", Default: domain.DefaultChatGPTModel, Models: domain.ChatGPTModels}, nil
+	}
+	settings, err := l.repository.LoadSettings()
+	if err != nil {
+		return LLMModels{}, err
+	}
+	source := "none"
+	if strings.TrimSpace(settings.APIKey) != "" {
+		source = "api_key"
+	}
+	return LLMModels{Source: source, Default: domain.DefaultLLMModel, Models: domain.LLMModels}, nil
+}
+
+func (l *LLM) Chat(ctx context.Context, request ChatRequest) (ChatResult, error) {
+	if l.subscribed() {
+		request, err := normalizeChatRequest(request, domain.DefaultChatGPTModel, domain.ValidChatGPTModel, domain.ChatGPTModels)
+		if err != nil {
+			return ChatResult{}, err
+		}
+		return l.subscription.Chat(ctx, request)
+	}
+	request, err := normalizeChatRequest(request, domain.DefaultLLMModel, domain.ValidLLMModel, domain.LLMModels)
+	if err != nil {
+		return ChatResult{}, err
+	}
+	settings, err := l.repository.LoadSettings()
+	if err != nil {
+		return ChatResult{}, err
+	}
+	key := strings.TrimSpace(settings.APIKey)
+	if key == "" {
+		return ChatResult{}, ErrLLMKeyMissing
+	}
+	return l.client.Chat(ctx, key, request)
+}
+
+func normalizeChatRequest(request ChatRequest, defaultModel string, valid func(string) bool, allowed []string) (ChatRequest, error) {
+	request.Model = strings.TrimSpace(request.Model)
+	if request.Model == "" {
+		request.Model = defaultModel
+	}
+	if !valid(request.Model) {
+		return request, fmt.Errorf("%w: unsupported model (use one of %s)", ErrLLMInvalidInput, strings.Join(allowed, ", "))
+	}
+	if len(request.Messages) == 0 || len(request.Messages) > maxChatMessages {
+		return request, fmt.Errorf("%w: provide between 1 and %d messages", ErrLLMInvalidInput, maxChatMessages)
+	}
+	total := 0
+	for i, message := range request.Messages {
+		switch message.Role {
+		case "system", "user", "assistant":
+		default:
+			return request, fmt.Errorf("%w: message %d has an unsupported role", ErrLLMInvalidInput, i)
+		}
+		if strings.TrimSpace(message.Content) == "" {
+			return request, fmt.Errorf("%w: message %d is empty", ErrLLMInvalidInput, i)
+		}
+		total += len([]rune(message.Content))
+	}
+	if total > maxChatContentRunes {
+		return request, fmt.Errorf("%w: messages are too long", ErrLLMInvalidInput)
+	}
+	if request.Temperature != nil && (*request.Temperature < 0 || *request.Temperature > 2) {
+		return request, fmt.Errorf("%w: temperature must be between 0 and 2", ErrLLMInvalidInput)
+	}
+	if request.MaxTokens < 0 {
+		return request, fmt.Errorf("%w: max_tokens must not be negative", ErrLLMInvalidInput)
+	}
+	return request, nil
+}

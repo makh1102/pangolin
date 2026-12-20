@@ -3,6 +3,7 @@ package sqlite
 import (
 	"database/sql"
 	"os"
+	"pangolin/internal/chatgpt"
 	"path/filepath"
 	"testing"
 
@@ -164,5 +165,34 @@ func TestStorePersistsAudioAtomically(t *testing.T) {
 	}
 	if store.AudioExists(id) {
 		t.Fatal("expected deleted audio to be absent")
+	}
+}
+
+func TestChatGPTAuthRoundTripStaysOutOfSettings(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if _, ok, err := store.LoadChatGPTAuth(); err != nil || ok {
+		t.Fatalf("empty store: ok=%v err=%v", ok, err)
+	}
+	want := chatgpt.Credentials{AccessToken: "at", RefreshToken: "rt", ClientID: "acct", Email: "a@b.c"}
+	if err := store.SaveChatGPTAuth(want); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := store.LoadChatGPTAuth()
+	if err != nil || !ok || got.AccessToken != "at" || got.ClientID != "acct" {
+		t.Fatalf("got=%#v ok=%v err=%v", got, ok, err)
+	}
+	settings, err := store.LoadSettings()
+	if err != nil || settings.APIKey != "" {
+		t.Fatalf("settings=%#v err=%v", settings, err)
+	}
+	if err := store.DeleteChatGPTAuth(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := store.LoadChatGPTAuth(); ok {
+		t.Fatal("credentials should be deleted")
 	}
 }
