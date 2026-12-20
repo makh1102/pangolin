@@ -38,7 +38,7 @@ func TestStorePersistsSettingsAndJobs(t *testing.T) {
 	const id = "00112233445566778899aabbccddeeff"
 	job := map[string]any{
 		"status": "processing", "progress": 1, "message": "started", "transcript": "",
-		"filename": "audio.mp3", "name": "Audio", "file_size": int64(12), "model": "whisper-1", "language": "en",
+		"filename": "audio.mp3", "name": "Audio", "file_size": int64(12), "model": "gpt-4o-transcribe", "language": "en",
 	}
 	if err := store.CreateJob(id, job); err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func TestOpenMigratesExistingDatabase(t *testing.T) {
 		current_part INTEGER, total_parts INTEGER, duration REAL, filename TEXT NOT NULL,
 		file_size INTEGER NOT NULL, model TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL)`)
 	if err == nil {
-		_, err = db.Exec(`INSERT INTO transcriptions(id,status,progress,message,transcript,filename,file_size,model,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)`, "00112233445566778899aabbccddeeff", "processing", 30, "working", "part", "old.wav", 5, "whisper-1", 1, 1)
+		_, err = db.Exec(`INSERT INTO transcriptions(id,status,progress,message,transcript,filename,file_size,model,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)`, "00112233445566778899aabbccddeeff", "processing", 30, "working", "part", "old.wav", 5, "gpt-4o-transcribe", 1, 1)
 	}
 	closeErr := db.Close()
 	if err != nil {
@@ -138,7 +138,7 @@ func TestStorePersistsAudioAtomically(t *testing.T) {
 
 	const id = "00112233445566778899aabbccddeeff"
 	if err := store.CreateJob(id, map[string]any{
-		"filename": "audio.mp3", "name": "Audio", "file_size": int64(4), "model": "whisper-1", "language": "",
+		"filename": "audio.mp3", "name": "Audio", "file_size": int64(4), "model": "gpt-4o-transcribe", "language": "",
 	}); err != nil {
 		t.Fatal(err)
 	}
