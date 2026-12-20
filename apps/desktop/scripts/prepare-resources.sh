@@ -15,7 +15,7 @@ done
 mkdir -p "$desktop/resources/bin" "$desktop/resources/web"
 
 (cd "$desktop" && npm run build:ui)
-cp "$desktop"/ui/web/{index.html,app.js,app.css,openapi.json} "$desktop/resources/web/"
+cp "$desktop"/ui/web/{index.html,app.js,app.css,logo.svg,openapi.json} "$desktop/resources/web/"
 
 (cd "$root/apps/backend" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$desktop/resources/bin/pangolin" ./cmd/pangolin)
 

@@ -120,7 +120,7 @@ function keyValidationError(message, status = 'unavailable') {
 }
 
 function Brand() {
-  return <a className="brand" href="/" aria-label="Pangolin home"><span className="brand-mark"><i /><i /><i /></span><span>Pangolin</span></a>;
+  return <a className="brand" href="/" aria-label="Pangolin home"><img className="brand-mark" src="/logo.svg" alt="" /><span>Pangolin</span></a>;
 }
 
 function App() {
