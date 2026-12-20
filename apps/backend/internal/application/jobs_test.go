@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"clearword/internal/application"
-	"clearword/internal/storage/sqlite"
+	"pangolin/internal/application"
+	"pangolin/internal/storage/sqlite"
 )
 
 type recordedTranscription struct {

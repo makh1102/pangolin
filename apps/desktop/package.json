@@ -1,9 +1,9 @@
 {
-  "name": "clearword-desktop",
-  "productName": "Clearword",
+  "name": "pangolin-desktop",
+  "productName": "Pangolin",
   "private": true,
   "version": "1.0.0",
-  "description": "Clearword transcription workspace",
+  "description": "Pangolin transcription workspace",
   "main": "main.js",
   "scripts": {
     "generate:api": "openapi-typescript ui/web/openapi.json -o ui/src/api-schema.d.ts",
@@ -32,9 +32,9 @@
     "typescript": "5.7.3"
   },
   "build": {
-    "appId": "local.clearword",
-    "productName": "Clearword",
-    "executableName": "clearword",
+    "appId": "local.pangolin",
+    "productName": "Pangolin",
+    "executableName": "pangolin",
     "directories": {
       "output": "dist"
     },

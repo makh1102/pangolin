@@ -7,7 +7,7 @@
     "build": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "mkdir -p ../../dist/apps/backend && go build -buildvcs=false -o ../../dist/apps/backend/clearword ./cmd/clearword",
+        "command": "mkdir -p ../../dist/apps/backend && go build -buildvcs=false -o ../../dist/apps/backend/pangolin ./cmd/pangolin",
         "cwd": "apps/backend"
       },
       "outputs": [

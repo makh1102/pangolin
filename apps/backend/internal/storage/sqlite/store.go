@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"clearword/internal/application"
-	"clearword/internal/domain"
+	"pangolin/internal/application"
+	"pangolin/internal/domain"
 	_ "modernc.org/sqlite"
 )
 

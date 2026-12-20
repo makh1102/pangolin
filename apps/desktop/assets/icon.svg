@@ -1,4 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#1c1d21"/>
-  <path d="M14 26v12M23 18v28M32 12v40M41 20v24M50 27v10" stroke="#a5adf0" stroke-width="5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pangolin app icon">
+  <rect width="64" height="64" rx="14" fill="#13140e"/>
+
+  <!-- Five broad armor plates fan out behind the face. -->
+  <g fill="#5d7a2e" stroke="#405420" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M15.3 13.2c-5.1 1.1-8 5.8-7.2 11.1.8 5.2 5.1 9.5 12.2 12.1 4.6-3.7 7.1-8.3 6.7-13.5-.4-7.1-5.1-11.1-11.7-9.7z"/>
+    <path d="M48.7 13.2c5.1 1.1 8 5.8 7.2 11.1-.8 5.2-5.1 9.5-12.2 12.1-4.6-3.7-7.1-8.3-6.7-13.5.4-7.1 5.1-11.1 11.7-9.7z"/>
+    <path d="M23.1 8.1c-5.6 1.7-8.4 6.5-7.7 12.3.6 5.7 4.7 10 11 13 5.3-3.4 8.4-8.1 8.3-13.7-.1-8-5.4-13.5-11.6-11.6z"/>
+    <path d="M40.9 8.1c5.6 1.7 8.4 6.5 7.7 12.3-.6 5.7-4.7 10-11 13-5.3-3.4-8.4-8.1-8.3-13.7.1-8 5.4-13.5 11.6-11.6z"/>
+    <path d="M32 4.1c-5.5 0-9 4.5-9 10.2 0 5.5 3.4 10.2 9 13.8 5.6-3.6 9-8.3 9-13.8 0-5.7-3.5-10.2-9-10.2z"/>
+  </g>
+
+  <!-- Soft highlights make each plate read as rounded armor. -->
+  <g fill="none" stroke="#7f9f3e" stroke-width="1.6" stroke-linecap="round">
+    <path d="M12.4 19.2c.8-2.1 2.2-3.4 4.2-4"/>
+    <path d="M51.6 19.2c-.8-2.1-2.2-3.4-4.2-4"/>
+    <path d="M20 14c1-2 2.6-3.1 4.5-3.6"/>
+    <path d="M44 14c-1-2-2.6-3.1-4.5-3.6"/>
+    <path d="M28.4 10c.7-1.6 1.9-2.4 3.6-2.6"/>
+  </g>
+  <g fill="none" stroke="#d0deab" stroke-width="1" stroke-linecap="round">
+    <path d="M13.1 17.7c.8-1.1 1.6-1.7 2.6-2"/>
+    <path d="M50.9 17.7c-.8-1.1-1.6-1.7-2.6-2"/>
+    <path d="M21.2 12.6c.8-1 1.6-1.5 2.6-1.8"/>
+    <path d="M42.8 12.6c-.8-1-1.6-1.5-2.6-1.8"/>
+  </g>
+
+  <!-- Small rounded ears sit at the sides of the head. -->
+  <g>
+    <path d="M16.4 29.1c-3.1-1.6-6.1-.1-6.3 2.8-.2 2.7 2 5 6.1 5.9l3.2-4.9-3-3.8z" fill="#a3c15a" stroke="#405420" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M47.6 29.1c3.1-1.6 6.1-.1 6.3 2.8.2 2.7-2 5-6.1 5.9l-3.2-4.9 3-3.8z" fill="#a3c15a" stroke="#405420" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M13 31.8c1-.5 2-.3 2.8.5l-.9 1.6c-1.1-.3-1.7-1-1.9-2.1z" fill="#7f9f3e"/>
+    <path d="M51 31.8c-1-.5-2-.3-2.8.5l.9 1.6c1.1-.3 1.7-1 1.9-2.1z" fill="#7f9f3e"/>
+  </g>
+
+  <!-- Rounded triangular face tapering to a small centered snout. -->
+  <path d="M32 15.1c-10.5 0-18.3 7.9-18.3 18 0 10.4 7.2 18 16.8 23.5 1 .6 2 .6 3 0 9.6-5.5 16.8-13.1 16.8-23.5 0-10.1-7.8-18-18.3-18z" fill="#a3c15a"/>
+
+  <!-- Matching bright eyes, dark pupils, and tiny catchlights. -->
+  <g fill="#e9e8d4">
+    <circle cx="23.1" cy="33.2" r="5.5"/>
+    <circle cx="40.9" cy="33.2" r="5.5"/>
+  </g>
+  <g fill="#13140e">
+    <circle cx="23.8" cy="33.7" r="2.45"/>
+    <circle cx="40.2" cy="33.7" r="2.45"/>
+  </g>
+  <g fill="#fffef0">
+    <circle cx="23.1" cy="32.8" r="0.85"/>
+    <circle cx="40.9" cy="32.8" r="0.85"/>
+  </g>
+
+  <!-- A small amber nose anchors the tapered muzzle. -->
+  <path d="M32 51.2c-1.3 0-2.2.8-2.2 1.8 0 1.3 1.1 2.4 2.2 3 1.1-.6 2.2-1.7 2.2-3 0-1-.9-1.8-2.2-1.8z" fill="#dcae4a"/>
 </svg>

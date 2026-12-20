@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"clearword/internal/domain"
+	"pangolin/internal/domain"
 )
 
 type JobUpdater interface {

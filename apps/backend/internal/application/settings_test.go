@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"clearword/internal/domain"
+	"pangolin/internal/domain"
 )
 
 type settingsMemory struct{ value domain.Settings }

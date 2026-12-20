@@ -20,7 +20,7 @@ done
 [[ -n "$url" ]] || { echo "The server did not start" >&2; exit 1; }
 
 page="$(curl -sf "$url/")"
-grep -q '<title>Clearword' <<<"$page" || { echo "The UI was not served" >&2; exit 1; }
+grep -q '<title>Pangolin' <<<"$page" || { echo "The UI was not served" >&2; exit 1; }
 curl -sf "$url/app.js" >/dev/null
 
 # macOS bundles FFmpeg next to the server.

@@ -5,8 +5,8 @@
 *.sqlite
 *.sqlite3
 __pycache__/
-/clearword
-/clearword.exe
+/pangolin
+/pangolin.exe
 /node_modules/
 /.nx/
 /dist/

@@ -13,11 +13,11 @@ import (
 	"syscall"
 	"time"
 
-	"clearword/internal/application"
-	"clearword/internal/config"
-	"clearword/internal/httpapi"
-	"clearword/internal/storage/sqlite"
-	"clearword/internal/transcription"
+	"pangolin/internal/application"
+	"pangolin/internal/config"
+	"pangolin/internal/httpapi"
+	"pangolin/internal/storage/sqlite"
+	"pangolin/internal/transcription"
 )
 
 func main() {

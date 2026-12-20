@@ -8,30 +8,30 @@ if [[ "$(uname -s)" == Darwin ]]; then
   # electron-builder writes to dist/mac (Intel) or dist/mac-arm64.
   arch_dir=mac
   [[ "$(uname -m)" != arm64 ]] || arch_dir=mac-arm64
-  rm -rf /Applications/Clearword.app
-  cp -R "$desktop/dist/$arch_dir/Clearword.app" /Applications/
-  echo "Installed Clearword in /Applications."
+  rm -rf /Applications/Pangolin.app
+  cp -R "$desktop/dist/$arch_dir/Pangolin.app" /Applications/
+  echo "Installed Pangolin in /Applications."
   exit
 fi
 
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
-target="$data_home/clearword-app"
+target="$data_home/pangolin-app"
 
 rm -rf "$target"
 mkdir -p "$data_home/applications"
 cp -a "$desktop/dist/linux-unpacked" "$target"
 cp "$desktop/assets/icon.svg" "$target/icon.svg"
 
-cat > "$data_home/applications/clearword.desktop" <<ENTRY
+cat > "$data_home/applications/pangolin.desktop" <<ENTRY
 [Desktop Entry]
 Type=Application
-Name=Clearword
+Name=Pangolin
 Comment=Transcribe audio and video
-Exec="$target/clearword"
+Exec="$target/pangolin"
 Icon=$target/icon.svg
 Terminal=false
 Categories=AudioVideo;
-StartupWMClass=Clearword
+StartupWMClass=Pangolin
 ENTRY
 
-echo "Installed Clearword. Open it from the app launcher."
+echo "Installed Pangolin. Open it from the app launcher."

@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"clearword/internal/application"
-	"clearword/internal/domain"
+	"pangolin/internal/application"
+	"pangolin/internal/domain"
 )
 
 const maxUpload = int64(20 << 30)

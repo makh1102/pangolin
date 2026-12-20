@@ -38,8 +38,8 @@ const LANGUAGES = [
 ];
 const theme = createTheme({
   primaryColor: 'accent',
-  primaryShade: 6,
-  colors: { accent: ['#eef0fc', '#dfe2f8', '#bfc4f0', '#9ca4e7', '#7f89de', '#6c76d8', '#5e6ad2', '#4f5ab8', '#444da3', '#38408a'] },
+  primaryShade: { light: 6, dark: 4 },
+  colors: { accent: ['#f1f5e4', '#e2ebc9', '#d0deab', '#bdd08a', '#a3c15a', '#7f9f3e', '#5d7a2e', '#4e6727', '#405420', '#33431a'] },
   fontFamily: 'var(--font)',
   headings: { fontFamily: 'var(--font)' },
   defaultRadius: 'md',
@@ -85,7 +85,7 @@ function jobErrorCopy(job) {
   if (message.includes('Could not read this media file.')) {
     return {
       title: 'We couldn’t open this media file.',
-      detail: 'Try a different audio or video file. If you run this Clearword install, check that FFmpeg and FFprobe are installed.',
+      detail: 'Try a different audio or video file. If you run this Pangolin install, check that FFmpeg and FFprobe are installed.',
     };
   }
   return { title: message, detail: '' };
@@ -120,7 +120,7 @@ function keyValidationError(message, status = 'unavailable') {
 }
 
 function Brand() {
-  return <a className="brand" href="/" aria-label="Clearword home"><span className="brand-mark"><i /><i /><i /></span><span>Clearword</span></a>;
+  return <a className="brand" href="/" aria-label="Pangolin home"><span className="brand-mark"><i /><i /><i /></span><span>Pangolin</span></a>;
 }
 
 function App() {

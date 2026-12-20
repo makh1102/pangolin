@@ -40,7 +40,7 @@ function start(name, args, { env = process.env, ...options } = {}) {
 
 function fail(message) {
   if (quitting) return;
-  dialog.showErrorBox('Clearword', message);
+  dialog.showErrorBox('Pangolin', message);
   app.quit();
 }
 
@@ -72,7 +72,7 @@ function createWindow() {
     minWidth: 760,
     minHeight: 520,
     autoHideMenuBar: true,
-    title: 'Clearword',
+    title: 'Pangolin',
     // Matches the page background, so there is no flash while it loads.
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e0f11' : '#f6f6f7',
     // macOS: the traffic lights sit on the sidebar instead of a title bar.
@@ -111,7 +111,7 @@ function createWindow() {
 async function main() {
   const port = await freePort();
   baseURL = `http://127.0.0.1:${port}`;
-  start('clearword', [], {
+  start('pangolin', [], {
     env: {
       ...process.env,
       HOST: '127.0.0.1',

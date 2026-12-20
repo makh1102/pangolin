@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"clearword/internal/application"
-	"clearword/internal/domain"
+	"pangolin/internal/application"
+	"pangolin/internal/domain"
 )
 
 const maxSettingsBody = 16 << 10

@@ -17,7 +17,7 @@ mkdir -p "$desktop/resources/bin" "$desktop/resources/web"
 (cd "$desktop" && npm run build:ui)
 cp "$desktop"/ui/web/{index.html,app.js,app.css,openapi.json} "$desktop/resources/web/"
 
-(cd "$root/apps/backend" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$desktop/resources/bin/clearword" ./cmd/clearword)
+(cd "$root/apps/backend" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$desktop/resources/bin/pangolin" ./cmd/pangolin)
 
 if [[ "$os" == Darwin ]]; then
   # ffmpeg-static downloads its binary in an install script, which npm may skip.

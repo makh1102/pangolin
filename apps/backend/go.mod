@@ -1,4 +1,4 @@
-module clearword
+module pangolin
 
 go 1.21
 

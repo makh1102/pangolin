@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"clearword/internal/application"
-	"clearword/internal/domain"
+	"pangolin/internal/application"
+	"pangolin/internal/domain"
 )
 
 const openAIModelsURL = "https://api.openai.com/v1/models"

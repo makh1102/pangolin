@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"clearword/internal/domain"
+	"pangolin/internal/domain"
 )
 
 func TestStorePersistsSettingsAndJobs(t *testing.T) {

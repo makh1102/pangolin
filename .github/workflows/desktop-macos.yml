@@ -42,11 +42,11 @@ jobs:
           # signature here is ad-hoc, so no certificate or secret is involved.
           CSC_FOR_PULL_REQUEST: "true"
       - name: Check the signature
-        run: codesign --verify --deep --strict apps/desktop/dist/mac*/Clearword.app
+        run: codesign --verify --deep --strict apps/desktop/dist/mac*/Pangolin.app
       - name: Transcribe a sample with the packaged app
-        run: apps/desktop/scripts/smoke-test.sh apps/desktop/dist/mac*/Clearword.app/Contents/MacOS/Clearword
+        run: apps/desktop/scripts/smoke-test.sh apps/desktop/dist/mac*/Pangolin.app/Contents/MacOS/Pangolin
       - uses: actions/upload-artifact@v7
         with:
-          name: Clearword-mac-${{ matrix.arch }}
+          name: Pangolin-mac-${{ matrix.arch }}
           path: apps/desktop/dist/*.dmg
           if-no-files-found: error

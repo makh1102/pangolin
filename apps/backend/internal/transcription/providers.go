@@ -14,7 +14,7 @@ import (
 	"regexp"
 	"time"
 
-	"clearword/internal/domain"
+	"pangolin/internal/domain"
 )
 
 const (

@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"clearword/internal/domain"
+	"pangolin/internal/domain"
 )
 
 type SettingsRepository interface {

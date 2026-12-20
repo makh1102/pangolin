@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"clearword/internal/application"
-	"clearword/internal/domain"
+	"pangolin/internal/application"
+	"pangolin/internal/domain"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

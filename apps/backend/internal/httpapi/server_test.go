@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"clearword/internal/application"
-	"clearword/internal/storage/sqlite"
-	"clearword/internal/transcription"
+	"pangolin/internal/application"
+	"pangolin/internal/storage/sqlite"
+	"pangolin/internal/transcription"
 )
 
 type noOpTranscriber struct{}

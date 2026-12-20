@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Clearword Local Transcription API",
+    "title": "Pangolin Local Transcription API",
     "version": "1.0.0",
     "description": "Loopback-only API for local scripts and agents. Uses the selected transcription provider saved in the app. The client must run on the same machine as the server."
   },
