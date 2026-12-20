@@ -12,8 +12,8 @@ Go 1.21+, Node.js with npm, [Just](https://just.systems/) and FFmpeg with `ffpro
 # Install workspace dependencies (once).
 just setup
 
-# Build the frontend only.
-just build-frontend
+# Build the UI only.
+just build-ui
 ```
 
 ## Desktop app (Linux and macOS)
@@ -37,7 +37,7 @@ The app is not notarized by Apple, so macOS blocks it the first time. Try to ope
 
 ## Nx workspace
 
-The Go server and React frontend are separate Nx projects under `apps/`.
+The Go server is an Nx project under `apps/backend`. The Electron app and its React UI (`apps/desktop/ui`) live in `apps/desktop`.
 
 ```sh
 # List projects and inspect the dependency graph.
@@ -45,8 +45,6 @@ npx nx show projects
 npx nx graph
 
 # Run project tasks directly.
-npx nx run frontend:build
-npx nx run frontend:typecheck
 npx nx run backend:test
 npx nx run backend:build
 ```

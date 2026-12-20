@@ -2,13 +2,8 @@
   "name": "clearword",
   "private": true,
   "version": "1.0.0",
-  "workspaces": [
-    "apps/frontend"
-  ],
   "scripts": {
-    "nx": "nx",
     "build": "nx run-many -t build",
-    "typecheck": "nx run frontend:typecheck",
     "test": "nx run-many -t test"
   },
   "devDependencies": {

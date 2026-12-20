@@ -1,10 +1,11 @@
-# Install the monorepo's Node.js dependencies.
+# Install the Node.js dependencies.
 setup:
     npm ci
+    cd apps/desktop && npm ci
 
-# Build the frontend app with Nx.
-build-frontend:
-    npx nx run frontend:build
+# Build the UI bundle.
+build-ui:
+    cd apps/desktop && npm run build:ui
 
 # Run the desktop app.
 desktop: _desktop-resources

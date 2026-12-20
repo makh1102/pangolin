@@ -14,8 +14,8 @@ done
 
 mkdir -p "$desktop/resources/bin" "$desktop/resources/web"
 
-(cd "$root" && npx nx run frontend:build)
-cp "$root"/apps/frontend/web/{index.html,app.js,app.css,openapi.json} "$desktop/resources/web/"
+(cd "$desktop" && npm run build:ui)
+cp "$desktop"/ui/web/{index.html,app.js,app.css,openapi.json} "$desktop/resources/web/"
 
 (cd "$root/apps/backend" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$desktop/resources/bin/clearword" ./cmd/clearword)
 
