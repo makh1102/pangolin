@@ -11,6 +11,9 @@ const PATHS = {
   upload: 'M8 10.5v-8m0 0L4.8 5.7M8 2.5l3.2 3.2M3 10.5v3h10v-3',
   file: 'M4 2.5h5l3 3v8H4zM9 2.5v3h3',
   close: 'm4 4 8 8M12 4l-8 8',
+  arrowUp: 'M8 13V3m0 0L3.8 7.2M8 3l4.2 4.2',
+  chat: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z',
+  stop: 'M4.5 4.5h7v7h-7z',
 };
 
 export type IconName = keyof typeof PATHS;

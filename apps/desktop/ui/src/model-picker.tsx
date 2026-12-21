@@ -45,10 +45,10 @@ export function ModelPicker({ authKey, onModelChange }: { authKey: unknown; onMo
   const disabled = !available || available.source === 'none';
   const label = available?.source === 'none' ? 'Model (sign in to chat)' : 'Model';
 
-  return <div className="model-picker">
+  return <div className="pill-select">
     <Select
       aria-label={label}
-      label={label}
+      placeholder="Model"
       allowDeselect={false}
       value={selected || null}
       onChange={(model) => {
@@ -59,8 +59,8 @@ export function ModelPicker({ authKey, onModelChange }: { authKey: unknown; onMo
       }}
       data={orderedModels.map((model) => ({ value: model, label: modelLabel(model) }))}
       disabled={disabled}
-      comboboxProps={{ withinPortal: true }}
+      comboboxProps={{ withinPortal: true, width: 220, position: 'top-start' }}
+      title={selected}
     />
-    {selected && <span className="model-picker-slug" title={selected}>{selected}</span>}
   </div>;
 }

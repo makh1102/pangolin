@@ -81,6 +81,7 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
     setSending(true);
     setError('');
     setInput('');
+    if (box.current) box.current.style.height = 'auto';
     setMessages((current) => [...current, { id: PENDING_ID, role: 'user', content: text, created: Date.now() / 1000 }]);
     const controller = new AbortController();
     streamController.current = controller;
@@ -141,6 +142,9 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
   const attachedName = attached ? attached.name || attached.filename : chat?.job_id ? 'Deleted transcription' : '';
   const empty = !loading && messages.length === 0;
 
+  const attachedOptions = [{ value: '', label: 'No transcript' }, ...finished.map((job) => ({ value: job.id, label: job.name || job.filename }))];
+  const suggestions = ['Summarize the key points', 'Quiz me on this material', 'Explain the hardest concept simply'];
+
   return (
     <section className="chat" key={chatId || 'new'}>
       {chatId && chat && <div className="chat-head">
@@ -148,12 +152,15 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
         <button type="button" className="ghost icon-only" onClick={remove} aria-label="Delete chat" title="Delete chat"><Icon name="trash" /></button>
       </div>}
       <div className="chat-messages" aria-live="polite">
-        <div className="chat-column">
+        <div className={`chat-column${empty ? ' is-empty' : ''}`}>
           {source === 'none' && <div className="notice" role="note">Sign in with ChatGPT (top right) or add an OpenAI API key in Settings to chat.</div>}
           {empty && <div className="chat-empty">
-            <h1>Study chat</h1>
-            <p className="lede">Ask questions, get explanations, or quiz yourself.</p>
-            {!chatId && <Select label="Transcript to study from" allowDeselect={false} value={jobId} onChange={(value) => setJobId(value || '')} data={[{ value: '', label: 'None' }, ...finished.map((job) => ({ value: job.id, label: job.name || job.filename }))]} />}
+            <img className="brand-mark" src="/logo.svg" alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+            <h1>What do you want to study?</h1>
+            <p>Ask questions, get explanations, or quiz yourself{finished.length ? ' — optionally from one of your transcripts' : ''}.</p>
+            <div className="suggestions">
+              {suggestions.map((text) => <button key={text} type="button" onClick={() => { setInput(text); box.current?.focus(); }}>{text}</button>)}
+            </div>
           </div>}
           {loading && <p className="hint">Loading…</p>}
           {historyTruncated && <p className="hint">Earlier messages are no longer sent to the model.</p>}
@@ -165,25 +172,38 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
           <div ref={bottom} />
         </div>
       </div>
-      <form className="chat-composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <ModelPicker authKey={authKey} onModelChange={setModel} />
-        <textarea
-          ref={box}
-          rows={2}
-          value={input}
-          maxLength={20000}
-          placeholder="Ask a question…"
-          aria-label="Message"
-          onChange={(event) => setInput(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              void send();
-            }
-          }}
-        />
-        <button type="submit" className="button primary" disabled={!input.trim() || sending}>{sending ? 'Sending…' : 'Send'}</button>
-      </form>
+      <div className="composer-wrap">
+        <form className="chat-composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+          <textarea
+            ref={box}
+            rows={1}
+            value={input}
+            maxLength={20000}
+            placeholder="Ask a question…"
+            aria-label="Message"
+            onChange={(event) => {
+              setInput(event.currentTarget.value);
+              event.currentTarget.style.height = 'auto';
+              event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 220)}px`;
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+          />
+          <div className="composer-bar">
+            <ModelPicker authKey={authKey} onModelChange={setModel} />
+            {!chatId && finished.length > 0 && <div className="pill-select">
+              <Select aria-label="Transcript to study from" allowDeselect={false} value={jobId} onChange={(value) => setJobId(value || '')} data={attachedOptions} comboboxProps={{ withinPortal: true, width: 260, position: 'top-start' }} />
+            </div>}
+            <span className="composer-spacer" />
+            <button type="submit" className="send-btn" disabled={!input.trim() || sending} aria-label="Send message" title="Send (Enter)"><Icon name="arrowUp" /></button>
+          </div>
+        </form>
+        <p className="composer-hint"><kbd>Enter</kbd> to send · <kbd>Shift Enter</kbd> for a new line</p>
+      </div>
     </section>
   );
 }

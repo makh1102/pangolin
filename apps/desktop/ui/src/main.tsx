@@ -718,7 +718,7 @@ function App() {
           {chats.length ? chats.map((chat, index) => (
             <React.Fragment key={chat.id}>
               {(index === 0 || dayGroup(chats[index - 1].updated) !== dayGroup(chat.updated)) && <div className="group-label">{dayGroup(chat.updated)}</div>}
-              <button type="button" className="nav-item job-row" aria-current={chat.id === activeChatId ? 'page' : undefined} onClick={() => { setActiveChatId(chat.id); setView('new'); }} title={chat.title}><span>{chat.title}</span></button>
+              <button type="button" className="nav-item job-row" aria-current={chat.id === activeChatId ? 'page' : undefined} onClick={() => { setActiveChatId(chat.id); setView('new'); }} title={chat.title}><Icon name="chat" /><span>{chat.title}</span></button>
             </React.Fragment>
           )) : <p className="empty-note">No chats yet.</p>}
         </nav>
