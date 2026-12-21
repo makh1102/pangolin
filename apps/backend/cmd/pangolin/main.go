@@ -47,7 +47,7 @@ func run() error {
 	settings := application.NewSettings(store, transcription.NewAPIKeyValidator(nil))
 	chatgptAuth := chatgpt.NewAuth(store, nil)
 	chat := application.NewLLM(store, llm.NewOpenAI(nil), chatgpt.NewClient(chatgptAuth, nil))
-	handler, err := httpapi.New(settings, jobs, chat, chatgptAuth, runtime.WebDir)
+	handler, err := httpapi.New(settings, jobs, chat, chatgptAuth, application.NewConversations(store, store, chat), runtime.WebDir)
 	if err != nil {
 		return fmt.Errorf("configure HTTP server: %w", err)
 	}

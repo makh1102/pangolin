@@ -105,6 +105,10 @@ func (s *Store) migrate() error {
 		`UPDATE transcriptions SET name=filename WHERE name=''`,
 		`CREATE INDEX IF NOT EXISTS transcriptions_updated ON transcriptions(updated DESC)`,
 		`CREATE TABLE IF NOT EXISTS settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, title TEXT NOT NULL, job_id TEXT NOT NULL DEFAULT '', created REAL NOT NULL, updated REAL NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS conversation_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, created REAL NOT NULL)`,
+		`CREATE INDEX IF NOT EXISTS conversation_messages_chat ON conversation_messages(conversation_id, id)`,
+		`CREATE INDEX IF NOT EXISTS conversations_updated ON conversations(updated DESC)`,
 	} {
 		if _, err := s.db.Exec(statement); err != nil {
 			return err

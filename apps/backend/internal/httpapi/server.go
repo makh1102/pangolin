@@ -34,6 +34,18 @@ type LLMUseCases interface {
 	Models() (application.LLMModels, error)
 }
 
+type ChatUseCases interface {
+	List() ([]application.Conversation, error)
+	Create(title, jobID string) (application.Conversation, error)
+	Get(id string) (application.Conversation, []application.ConversationMessage, error)
+	Rename(id, title string) error
+	Delete(id string) error
+	Send(ctx context.Context, id, content, model string) (application.Reply, error)
+	SendStream(ctx context.Context, id, content, model string, delta func(string)) (application.Reply, error)
+	CreateWithFirstMessage(ctx context.Context, content, jobID, model string) (application.Conversation, application.Reply, error)
+	CreateWithFirstMessageStream(ctx context.Context, content, jobID, model string, delta func(string)) (application.Conversation, application.Reply, error)
+}
+
 // ChatGPTAuth manages the optional ChatGPT subscription sign-in.
 type ChatGPTAuth interface {
 	Status() (chatgpt.Status, error)
@@ -46,11 +58,12 @@ type Server struct {
 	jobs     JobUseCases
 	llm      LLMUseCases
 	chatgpt  ChatGPTAuth
+	chats    ChatUseCases
 	webDir   string
 }
 
-func New(settings SettingsUseCases, jobs JobUseCases, llm LLMUseCases, chatgptAuth ChatGPTAuth, webDir string) (http.Handler, error) {
-	return (&Server{settings: settings, jobs: jobs, llm: llm, chatgpt: chatgptAuth, webDir: webDir}).Handler()
+func New(settings SettingsUseCases, jobs JobUseCases, llm LLMUseCases, chatgptAuth ChatGPTAuth, chats ChatUseCases, webDir string) (http.Handler, error) {
+	return (&Server{settings: settings, jobs: jobs, llm: llm, chatgpt: chatgptAuth, chats: chats, webDir: webDir}).Handler()
 }
 
 func (s *Server) Handler() (http.Handler, error) {
@@ -59,6 +72,8 @@ func (s *Server) Handler() (http.Handler, error) {
 	mux.HandleFunc("/api/config/validate", s.validateAPIKeyHandler)
 	mux.HandleFunc("/api/jobs", s.jobsHandler)
 	mux.HandleFunc("/api/jobs/", s.jobHandler)
+	mux.HandleFunc("/api/v1/chats", s.chatsHandler)
+	mux.HandleFunc("/api/v1/chats/", s.chatsHandler)
 	mux.HandleFunc("/api/v1/llm/chat", s.chatHandler)
 	mux.HandleFunc("/api/v1/llm/models", s.llmModelsHandler)
 	mux.HandleFunc("/api/v1/auth/chatgpt", s.chatgptStatusHandler)
@@ -106,6 +121,15 @@ func (w *loggedResponseWriter) Write(body []byte) (int, error) {
 	n, err := w.ResponseWriter.Write(body)
 	w.bytes += int64(n)
 	return n, err
+}
+
+func (w *loggedResponseWriter) Flush() {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 func requestLogger(next http.Handler) http.Handler {

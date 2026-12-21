@@ -24,6 +24,11 @@ func (f *fakeLLMClient) Chat(_ context.Context, key string, request ChatRequest)
 	f.key, f.request = key, request
 	return ChatResult{Content: "ok"}, nil
 }
+func (f *fakeLLMClient) Stream(_ context.Context, key string, request ChatRequest, delta func(string)) (ChatResult, error) {
+	f.key, f.request = key, request
+	delta("ok")
+	return ChatResult{Content: "ok"}, nil
+}
 
 func TestLLMChatUsesSavedKeyAndDefaultModel(t *testing.T) {
 	client := &fakeLLMClient{}
@@ -69,6 +74,11 @@ type fakeSubscription struct {
 func (f *fakeSubscription) Connected() bool { return f.connected }
 func (f *fakeSubscription) Chat(_ context.Context, request ChatRequest) (ChatResult, error) {
 	f.request = request
+	return ChatResult{Content: "sub"}, nil
+}
+func (f *fakeSubscription) Stream(_ context.Context, request ChatRequest, delta func(string)) (ChatResult, error) {
+	f.request = request
+	delta("sub")
 	return ChatResult{Content: "sub"}, nil
 }
 

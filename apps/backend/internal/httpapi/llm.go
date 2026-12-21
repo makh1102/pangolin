@@ -25,28 +25,7 @@ func (s *Server) chatHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := s.llm.Chat(r.Context(), request)
 	if err != nil {
-		var providerErr *application.LLMError
-		switch {
-		case errors.Is(err, application.ErrLLMInvalidInput):
-			writeError(w, http.StatusBadRequest, err.Error())
-		case errors.Is(err, application.ErrLLMKeyMissing):
-			writeError(w, http.StatusBadRequest, "Add an OpenAI API key in Settings before using LLM features.")
-		case errors.Is(err, application.ErrLLMUnavailable):
-			writeError(w, http.StatusBadGateway, "Could not reach OpenAI. Check your connection and try again.")
-		case errors.As(err, &providerErr):
-			status := providerErr.Status
-			if status < 400 || status > 599 {
-				status = http.StatusBadGateway
-			}
-			// A rejected key is reported as 401 so callers can prompt for a new one;
-			// other upstream failures are surfaced as gateway errors.
-			if status >= 500 {
-				status = http.StatusBadGateway
-			}
-			writeError(w, status, providerErr.Message)
-		default:
-			writeError(w, http.StatusInternalServerError, "Could not complete the chat request.")
-		}
+		writeLLMError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, result)
@@ -105,4 +84,30 @@ func (s *Server) chatgptLoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"url": loginURL})
+}
+
+// writeLLMError maps LLM failures to HTTP responses; it reports whether err was one.
+func writeLLMError(w http.ResponseWriter, err error) {
+	var providerErr *application.LLMError
+	switch {
+	case errors.Is(err, application.ErrLLMInvalidInput):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, application.ErrLLMKeyMissing):
+		writeError(w, http.StatusBadRequest, "Sign in with ChatGPT or add an OpenAI API key in Settings before using LLM features.")
+	case errors.Is(err, application.ErrLLMUnavailable):
+		writeError(w, http.StatusBadGateway, "Could not reach OpenAI. Check your connection and try again.")
+	case errors.As(err, &providerErr):
+		status := providerErr.Status
+		if status < 400 || status > 599 {
+			status = http.StatusBadGateway
+		}
+		// A rejected key is reported as 401 so callers can prompt for a new one;
+		// other upstream failures are surfaced as gateway errors.
+		if status >= 500 {
+			status = http.StatusBadGateway
+		}
+		writeError(w, status, providerErr.Message)
+	default:
+		writeError(w, http.StatusInternalServerError, "Could not complete the chat request.")
+	}
 }

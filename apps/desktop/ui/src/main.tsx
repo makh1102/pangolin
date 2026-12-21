@@ -4,6 +4,7 @@ import { MantineProvider, Modal, PasswordInput, Select, TextInput, Textarea, cre
 import { api, apiData, transcriptionAudioURL, uploadTranscription } from './api';
 import type { components } from './api-schema';
 import { Icon, StatusIcon, statusLabel } from './icons';
+import { ChatView, type Chat } from './chat';
 import { CommandPalette, type Command } from './palette';
 import { Player, toggleAudio } from './player';
 import { Transcript } from './transcript';
@@ -129,6 +130,8 @@ function App() {
   const [selectedJobId, setSelectedJobId] = useState(null);
   const [view, setView] = useState('new');
   const [section, setSection] = useState<'transcriptions' | 'studying'>('transcriptions');
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [chatgpt, setChatgpt] = useState<ChatGPTStatus | null>(null);
   const [chatgptWaiting, setChatgptWaiting] = useState(false);
   const [chatgptBusy, setChatgptBusy] = useState(false);
@@ -215,6 +218,25 @@ function App() {
     const timer = window.setInterval(load, 2000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [section, chatgptWaiting]);
+
+  useEffect(() => {
+    if (section !== 'studying') return;
+    let cancelled = false;
+    apiData(api.GET('/api/v1/chats', { cache: 'no-store' }), 'Could not load chats.')
+      .then((data) => { if (!cancelled) setChats(data.chats); })
+      .catch((cause) => { if (!cancelled) setChatgptError(cause.message); });
+    return () => { cancelled = true; };
+  }, [section]);
+
+  function upsertChat(chat: Chat, select: boolean) {
+    setChats((current) => [chat, ...current.filter((item) => item.id !== chat.id)]);
+    if (select) setActiveChatId(chat.id);
+  }
+
+  function removeChat(id: string) {
+    setChats((current) => current.filter((item) => item.id !== id));
+    setActiveChatId(null);
+  }
 
   async function signInChatGPT() {
     setChatgptBusy(true);
@@ -688,7 +710,19 @@ function App() {
             );
           }) : <p className="empty-note">No transcriptions yet.</p>}
         </nav>
-        </> : <div className="jobs-list" />}
+        </> : <>
+        <div className="sidebar-actions">
+          <button type="button" className="nav-item" onClick={() => { setActiveChatId(null); setView('new'); }} aria-current={activeChatId === null ? 'page' : undefined}><Icon name="plus" /><span>New chat</span></button>
+        </div>
+        <nav className="jobs-list" aria-label="Chats">
+          {chats.length ? chats.map((chat, index) => (
+            <React.Fragment key={chat.id}>
+              {(index === 0 || dayGroup(chats[index - 1].updated) !== dayGroup(chat.updated)) && <div className="group-label">{dayGroup(chat.updated)}</div>}
+              <button type="button" className="nav-item job-row" aria-current={chat.id === activeChatId ? 'page' : undefined} onClick={() => { setActiveChatId(chat.id); setView('new'); }} title={chat.title}><span>{chat.title}</span></button>
+            </React.Fragment>
+          )) : <p className="empty-note">No chats yet.</p>}
+        </nav>
+        </>}
         <div className="sidebar-bottom">
           <button type="button" className="nav-item" onClick={openSettings} aria-current={view === 'settings' ? 'page' : undefined}><Icon name="settings" /><span>Settings</span></button>
           <p className="privacy-note">Key stored locally · audio is sent to {providerName}.</p>
@@ -717,12 +751,10 @@ function App() {
         <div className="content">
           {globalError && <div className="notice error" role="alert">{globalError}</div>}
           {section === 'studying' && view !== 'settings' ? (
-            <section className="page narrow" key="studying">
-              <h1>Studying</h1>
-              <p className="hint">Studying is coming soon.</p>
+            <>
               {chatgptError && <div className="notice error" role="alert">{chatgptError}</div>}
-              <p className="hint">{chatgpt?.connected ? 'Study features will use your ChatGPT subscription.' : 'Sign in with ChatGPT to use your subscription for study features. Otherwise the OpenAI API key from Settings is used.'}</p>
-            </section>
+              <ChatView chatId={activeChatId} jobs={jobs} authKey={chatgpt?.connected} onChange={upsertChat} onDeleted={removeChat} />
+            </>
           ) : view === 'new' ? (
             <form className="page narrow" key="new" onSubmit={submitTranscription}>
               <h1>New transcription</h1>

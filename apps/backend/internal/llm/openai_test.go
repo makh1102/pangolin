@@ -67,3 +67,40 @@ func TestChatReportsProviderAndNetworkErrors(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestStreamParsesDeltasAndUsage(t *testing.T) {
+	client := NewOpenAI(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		var payload map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload["stream"] != true {
+			t.Fatalf("stream not enabled: %#v", payload)
+		}
+		return reply(200, "data: {\"model\":\"gpt-test\",\"choices\":[{\"delta\":{\"content\":\"Hi\"},\"finish_reason\":null}]}\n\ndata: {\"model\":\"gpt-test\",\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\ndata: [DONE]\n\n"), nil
+	})})
+	var deltas []string
+	result, err := client.Stream(context.Background(), "k", application.ChatRequest{Model: "gpt-test", Messages: []application.ChatMessage{{Role: "user", Content: "hello"}}}, func(s string) { deltas = append(deltas, s) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Content != "Hi" || result.Usage.TotalTokens != 3 || strings.Join(deltas, "") != "Hi" {
+		t.Fatalf("result=%#v deltas=%v", result, deltas)
+	}
+}
+
+func TestStreamMapsHTTPAndMidstreamErrors(t *testing.T) {
+	client := NewOpenAI(&http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) { return reply(401, `{"error":{"message":"bad key"}}`), nil })})
+	_, err := client.Stream(context.Background(), "k", application.ChatRequest{}, func(string) {})
+	var providerErr *application.LLMError
+	if !errors.As(err, &providerErr) || providerErr.Status != 401 {
+		t.Fatalf("err=%v", err)
+	}
+	client = NewOpenAI(&http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return reply(200, "data: {\"error\":{\"message\":\"stream failed\"}}\n\n"), nil
+	})})
+	_, err = client.Stream(context.Background(), "k", application.ChatRequest{}, func(string) {})
+	if !errors.As(err, &providerErr) || providerErr.Status != http.StatusBadGateway {
+		t.Fatalf("err=%v", err)
+	}
+}

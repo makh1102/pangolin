@@ -91,6 +91,19 @@ The sign-in is the same "token sharing" flow T3 Code uses: OAuth with PKCE at `a
 
 Errors: `400` for invalid input or no saved key, `401`/`403`/`429` when OpenAI rejects or rate-limits the key, and `502` when OpenAI is unreachable or failing.
 
+## Study chats
+
+Chats are stored locally and answered with the LLM (ChatGPT subscription if signed in, otherwise the saved API key). A chat can be grounded in one transcription: its transcript is given to the model as context (truncated at 120,000 characters).
+
+- `POST /api/v1/chats` with optional `{"title", "job_id"}` creates an empty chat (`201`). Supplying `{"content", "job_id"?, "model"?}` instead completes the first exchange before creating the chat; success returns `{"chat", "user", "assistant", "model", "usage"}` (`201`). LLM failure leaves no chat behind. An unknown `job_id` returns `400`.
+- `POST /api/v1/chats/stream` with `{"content", "job_id"?, "model"?}` creates a chat after its first streamed reply completes. It emits `delta` events, then `done` with `chat`, `user`, `assistant`, `model`, `usage`, `title`, and `dropped_messages`. Failures before the first event use the normal JSON error response; failures after streaming begins emit an `error` event. Failed replies leave no chat behind.
+- `GET /api/v1/chats` lists chats, most recently active first.
+- `GET /api/v1/chats/{id}` returns `{"chat", "messages"}`.
+- `PATCH /api/v1/chats/{id}` with `{"title"}` renames; `DELETE` removes the chat and its messages (`204`).
+- `POST /api/v1/chats/{id}/messages` with `{"content", "model"?}` returns `{"user", "assistant", "model", "usage", "title", "dropped_messages"}`. Messages are limited to 20,000 characters; model context has a 100,000-rune combined budget for the system prompt, transcript, and recent complete history. `dropped_messages` reports earlier stored messages omitted to fit that budget. Nothing is stored if the model call fails, so a retry is safe. The first message of a chat names it.
+
+LLM failures use the same status codes as `/api/v1/llm/chat`.
+
 ## Limits and errors
 
 - Uploads are limited to 20 GB.
@@ -99,3 +112,7 @@ Errors: `400` for invalid input or no saved key, `401`/`403`/`429` when OpenAI r
 - Errors are JSON objects with an `error` field, except successful transcript downloads, which are `text/plain`.
 
 Legacy `/api/jobs` routes remain available alongside `/api/v1/transcriptions`.
+
+## Streaming study chat replies
+
+`POST /api/v1/chats/{id}/messages/stream` accepts `{ "content": "...", "model": "..." }` and responds with `text/event-stream`. Each event has a JSON `data:` payload: `delta` carries `{ "text": "..." }`, `done` carries the completed reply (`user`, `assistant`, `model`, `usage`, and `title`), and `error` carries `{ "error": "...", "status": 502 }`. Errors detected before streaming begins use the normal JSON error response and status code. Partial replies are not saved.

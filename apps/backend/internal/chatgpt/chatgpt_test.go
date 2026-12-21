@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -190,5 +191,33 @@ func TestChatMapsAPIErrors(t *testing.T) {
 	llmErr, ok := err.(*application.LLMError)
 	if !ok || llmErr.Status != 403 || llmErr.Message != "model not available" {
 		t.Fatalf("err = %#v", err)
+	}
+}
+
+func TestStreamParsesResponsesEventsAndFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("fail") == "1" {
+			w.WriteHeader(429)
+			io.WriteString(w, `{"error":{"message":"slow down"}}`)
+			return
+		}
+		io.WriteString(w, "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Hi\"}\n\ndata: malformed\n\ndata: {\"type\":\"response.completed\",\"response\":{\"model\":\"gpt-6-luna\",\"usage\":{\"input_tokens\":2,\"output_tokens\":3,\"total_tokens\":5}}}\n\n")
+	}))
+	defer server.Close()
+	client := NewClient(signedIn(), nil)
+	client.endpoint = server.URL
+	var got []string
+	result, err := client.Stream(context.Background(), application.ChatRequest{Model: "gpt-6-luna"}, func(s string) { got = append(got, s) })
+	if err != nil || strings.Join(got, "") != "Hi" || result.Content != "Hi" || result.Usage.TotalTokens != 5 {
+		t.Fatalf("result=%#v deltas=%v err=%v", result, got, err)
+	}
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(429)
+		io.WriteString(w, `{"error":{"message":"slow down"}}`)
+	})
+	_, err = client.Stream(context.Background(), application.ChatRequest{}, func(string) {})
+	var le *application.LLMError
+	if !errors.As(err, &le) || le.Status != 429 {
+		t.Fatalf("err=%#v", err)
 	}
 }

@@ -55,12 +55,14 @@ func (e *LLMError) Error() string { return e.Message }
 
 type LLMClient interface {
 	Chat(ctx context.Context, apiKey string, request ChatRequest) (ChatResult, error)
+	Stream(ctx context.Context, apiKey string, request ChatRequest, delta func(string)) (ChatResult, error)
 }
 
 // SubscriptionClient runs chat requests on a signed-in ChatGPT subscription.
 type SubscriptionClient interface {
 	Connected() bool
 	Chat(ctx context.Context, request ChatRequest) (ChatResult, error)
+	Stream(ctx context.Context, request ChatRequest, delta func(string)) (ChatResult, error)
 }
 
 type LLMModels struct {
@@ -120,6 +122,29 @@ func (l *LLM) Chat(ctx context.Context, request ChatRequest) (ChatResult, error)
 		return ChatResult{}, ErrLLMKeyMissing
 	}
 	return l.client.Chat(ctx, key, request)
+}
+
+func (l *LLM) Stream(ctx context.Context, request ChatRequest, delta func(string)) (ChatResult, error) {
+	if l.subscribed() {
+		request, err := normalizeChatRequest(request, domain.DefaultChatGPTModel, domain.ValidChatGPTModel, domain.ChatGPTModels)
+		if err != nil {
+			return ChatResult{}, err
+		}
+		return l.subscription.Stream(ctx, request, delta)
+	}
+	request, err := normalizeChatRequest(request, domain.DefaultLLMModel, domain.ValidLLMModel, domain.LLMModels)
+	if err != nil {
+		return ChatResult{}, err
+	}
+	settings, err := l.repository.LoadSettings()
+	if err != nil {
+		return ChatResult{}, err
+	}
+	key := strings.TrimSpace(settings.APIKey)
+	if key == "" {
+		return ChatResult{}, ErrLLMKeyMissing
+	}
+	return l.client.Stream(ctx, key, request, delta)
 }
 
 func normalizeChatRequest(request ChatRequest, defaultModel string, valid func(string) bool, allowed []string) (ChatRequest, error) {

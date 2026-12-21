@@ -3,9 +3,11 @@ package sqlite
 import (
 	"database/sql"
 	"os"
+	"pangolin/internal/application"
 	"pangolin/internal/chatgpt"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"pangolin/internal/domain"
 )
@@ -194,5 +196,67 @@ func TestChatGPTAuthRoundTripStaysOutOfSettings(t *testing.T) {
 	}
 	if _, ok, _ := store.LoadChatGPTAuth(); ok {
 		t.Fatal("credentials should be deleted")
+	}
+}
+
+func TestConversationsRoundTrip(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	chat, err := store.CreateConversation(application.Conversation{ID: "c1", Title: "New chat", JobID: "j1"})
+	if err != nil || chat.Created == 0 {
+		t.Fatalf("chat=%#v err=%v", chat, err)
+	}
+	if missing, err := store.LoadConversation("nope"); err != nil || missing != nil {
+		t.Fatalf("missing=%v err=%v", missing, err)
+	}
+	stored, err := store.AppendConversationMessages("c1", []application.ChatMessage{{Role: "user", Content: "hi"}, {Role: "assistant", Content: "hello"}})
+	if err != nil || len(stored) != 2 || stored[0].ID >= stored[1].ID {
+		t.Fatalf("stored=%#v err=%v", stored, err)
+	}
+	messages, _ := store.ListConversationMessages("c1")
+	if len(messages) != 2 || messages[1].Content != "hello" {
+		t.Fatalf("messages = %#v", messages)
+	}
+	if ok, _ := store.RenameConversation("c1", "Renamed"); !ok {
+		t.Fatal("rename should succeed")
+	}
+	list, _ := store.ListConversations()
+	if len(list) != 1 || list[0].Title != "Renamed" {
+		t.Fatalf("list = %#v", list)
+	}
+	if ok, err := store.DeleteConversation("c1"); err != nil || !ok {
+		t.Fatalf("delete ok=%v err=%v", ok, err)
+	}
+	if messages, _ := store.ListConversationMessages("c1"); len(messages) != 0 {
+		t.Fatal("messages should be deleted with the chat")
+	}
+}
+
+func TestListConversationsPrunesOnlyStaleEmptyChats(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	for _, id := range []string{"stale-empty", "recent-empty", "stale-used"} {
+		if _, err := store.CreateConversation(application.Conversation{ID: id, Title: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.AppendConversationMessages("stale-used", []application.ChatMessage{{Role: "user", Content: "kept"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`UPDATE conversations SET updated=? WHERE id IN ('stale-empty','stale-used')`, nowSeconds()-2*time.Hour.Seconds()); err != nil {
+		t.Fatal(err)
+	}
+	chats, err := store.ListConversations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chats) != 2 || chats[0].ID == "stale-empty" || chats[1].ID == "stale-empty" {
+		t.Fatalf("list retained stale empty chat or removed active chat: %#v", chats)
 	}
 }

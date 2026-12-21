@@ -22,6 +22,29 @@ export async function apiData<T>(resultPromise: Promise<ApiResult<T>>, fallback:
   return result.data;
 }
 
+export type StreamReply = { chat?: components['schemas']['Chat']; user: components['schemas']['ChatMessage']; assistant: components['schemas']['ChatMessage']; model: string; usage: components['schemas']['ChatUsage']; title: string; dropped_messages: number };
+export async function streamChat(id: string | null, content: string, model: string, signal: AbortSignal, onDelta: (text: string) => void, jobId?: string): Promise<StreamReply> {
+  const route = id ? `/api/v1/chats/${encodeURIComponent(id)}/messages/stream` : '/api/v1/chats/stream';
+  const response = await fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, model, job_id: jobId || undefined }), signal });
+  if (!response.ok) {
+    let message = 'Could not get a reply.';
+    try { const data = await response.json() as { error?: unknown }; if (typeof data.error === 'string') message = data.error; } catch { /* use fallback */ }
+    throw new Error(message);
+  }
+  if (!response.body) throw new Error('Could not get a reply.');
+  const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = ''; let completed: StreamReply | undefined;
+  const consume = (frame: string) => {
+    let event = 'message'; const data: string[] = [];
+    for (const line of frame.split(/\r?\n/)) { if (line.startsWith('event:')) event = line.slice(6).trim(); else if (line.startsWith('data:')) data.push(line.slice(5).trim()); }
+    if (!data.length) return; const value = JSON.parse(data.join('\n')) as Record<string, unknown>;
+    if (event === 'delta' && typeof value.text === 'string') onDelta(value.text);
+    if (event === 'done') completed = value as unknown as StreamReply;
+    if (event === 'error') throw new Error(typeof value.error === 'string' ? value.error : 'Could not get a reply.');
+  };
+  while (true) { const { value, done } = await reader.read(); buffer += decoder.decode(value, { stream: !done }); const frames = buffer.split(/\r?\n\r?\n/); buffer = frames.pop() || ''; for (const frame of frames) consume(frame); if (done) break; }
+  if (buffer.trim()) consume(buffer); if (!completed) throw new Error('The reply stream ended unexpectedly.'); return completed;
+}
+
 export function transcriptionAudioURL(id: string): string {
   return `/api/v1/transcriptions/${encodeURIComponent(id)}/audio`;
 }
