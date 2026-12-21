@@ -30,6 +30,31 @@ type ChatRequest struct {
 	Messages    []ChatMessage `json:"messages"`
 	Temperature *float64      `json:"temperature,omitempty"`
 	MaxTokens   int           `json:"max_tokens,omitempty"`
+	// Reasoning is the effort level for reasoning models ("" = model default).
+	Reasoning string `json:"reasoning,omitempty"`
+	// OnReasoning receives streamed reasoning summaries when the provider offers them.
+	OnReasoning func(string) `json:"-"`
+}
+
+type reasoningKey struct{}
+
+// ReasoningOptions carries per-request reasoning settings through the chat
+// service layers down to the model client.
+type ReasoningOptions struct {
+	Effort    string
+	OnSummary func(string)
+}
+
+func WithReasoning(ctx context.Context, options ReasoningOptions) context.Context {
+	return context.WithValue(ctx, reasoningKey{}, options)
+}
+
+func withReasoning(ctx context.Context, request ChatRequest) ChatRequest {
+	if options, ok := ctx.Value(reasoningKey{}).(ReasoningOptions); ok {
+		request.Reasoning = options.Effort
+		request.OnReasoning = options.OnSummary
+	}
+	return request
 }
 
 type ChatUsage struct {
@@ -69,6 +94,18 @@ type LLMModels struct {
 	Source  string   `json:"source"` // "chatgpt", "api_key" or "none"
 	Default string   `json:"default"`
 	Models  []string `json:"models"`
+	// ReasoningEfforts maps each model that can reason to the efforts it accepts.
+	ReasoningEfforts map[string][]string `json:"reasoning_efforts"`
+}
+
+func reasoningEfforts(models []string, subscription bool) map[string][]string {
+	out := map[string][]string{}
+	for _, model := range models {
+		if efforts := domain.ReasoningEfforts(model, subscription); efforts != nil {
+			out[model] = efforts
+		}
+	}
+	return out
 }
 
 // LLM runs language-model calls. A signed-in ChatGPT subscription takes
@@ -78,7 +115,11 @@ type LLM struct {
 	repository   SettingsRepository
 	client       LLMClient
 	subscription SubscriptionClient
+	skills       *Skills
 }
+
+// UseSkills lets requests carry skills chosen with WithSkills.
+func (l *LLM) UseSkills(skills *Skills) { l.skills = skills }
 
 func NewLLM(repository SettingsRepository, client LLMClient, subscription SubscriptionClient) *LLM {
 	return &LLM{repository: repository, client: client, subscription: subscription}
@@ -88,7 +129,7 @@ func (l *LLM) subscribed() bool { return l.subscription != nil && l.subscription
 
 func (l *LLM) Models() (LLMModels, error) {
 	if l.subscribed() {
-		return LLMModels{Source: "chatgpt", Default: domain.DefaultChatGPTModel, Models: domain.ChatGPTModels}, nil
+		return LLMModels{Source: "chatgpt", Default: domain.DefaultChatGPTModel, Models: domain.ChatGPTModels, ReasoningEfforts: reasoningEfforts(domain.ChatGPTModels, true)}, nil
 	}
 	settings, err := l.repository.LoadSettings()
 	if err != nil {
@@ -98,18 +139,22 @@ func (l *LLM) Models() (LLMModels, error) {
 	if strings.TrimSpace(settings.APIKey) != "" {
 		source = "api_key"
 	}
-	return LLMModels{Source: source, Default: domain.DefaultLLMModel, Models: domain.LLMModels}, nil
+	return LLMModels{Source: source, Default: domain.DefaultLLMModel, Models: domain.LLMModels, ReasoningEfforts: reasoningEfforts(domain.LLMModels, false)}, nil
 }
 
 func (l *LLM) Chat(ctx context.Context, request ChatRequest) (ChatResult, error) {
+	request, err := l.withSkillInstructions(ctx, request)
+	if err != nil {
+		return ChatResult{}, err
+	}
 	if l.subscribed() {
-		request, err := normalizeChatRequest(request, domain.DefaultChatGPTModel, domain.ValidChatGPTModel, domain.ChatGPTModels)
+		request, err := normalizeChatRequest(ctx, request, domain.DefaultChatGPTModel, domain.ValidChatGPTModel, domain.ChatGPTModels, true)
 		if err != nil {
 			return ChatResult{}, err
 		}
 		return l.subscription.Chat(ctx, request)
 	}
-	request, err := normalizeChatRequest(request, domain.DefaultLLMModel, domain.ValidLLMModel, domain.LLMModels)
+	request, err = normalizeChatRequest(ctx, request, domain.DefaultLLMModel, domain.ValidLLMModel, domain.LLMModels, false)
 	if err != nil {
 		return ChatResult{}, err
 	}
@@ -125,14 +170,18 @@ func (l *LLM) Chat(ctx context.Context, request ChatRequest) (ChatResult, error)
 }
 
 func (l *LLM) Stream(ctx context.Context, request ChatRequest, delta func(string)) (ChatResult, error) {
+	request, err := l.withSkillInstructions(ctx, request)
+	if err != nil {
+		return ChatResult{}, err
+	}
 	if l.subscribed() {
-		request, err := normalizeChatRequest(request, domain.DefaultChatGPTModel, domain.ValidChatGPTModel, domain.ChatGPTModels)
+		request, err := normalizeChatRequest(ctx, request, domain.DefaultChatGPTModel, domain.ValidChatGPTModel, domain.ChatGPTModels, true)
 		if err != nil {
 			return ChatResult{}, err
 		}
 		return l.subscription.Stream(ctx, request, delta)
 	}
-	request, err := normalizeChatRequest(request, domain.DefaultLLMModel, domain.ValidLLMModel, domain.LLMModels)
+	request, err = normalizeChatRequest(ctx, request, domain.DefaultLLMModel, domain.ValidLLMModel, domain.LLMModels, false)
 	if err != nil {
 		return ChatResult{}, err
 	}
@@ -147,13 +196,20 @@ func (l *LLM) Stream(ctx context.Context, request ChatRequest, delta func(string
 	return l.client.Stream(ctx, key, request, delta)
 }
 
-func normalizeChatRequest(request ChatRequest, defaultModel string, valid func(string) bool, allowed []string) (ChatRequest, error) {
+func normalizeChatRequest(ctx context.Context, request ChatRequest, defaultModel string, valid func(string) bool, allowed []string, subscription bool) (ChatRequest, error) {
+	request = withReasoning(ctx, request)
 	request.Model = strings.TrimSpace(request.Model)
 	if request.Model == "" {
 		request.Model = defaultModel
 	}
 	if !valid(request.Model) {
 		return request, fmt.Errorf("%w: unsupported model (use one of %s)", ErrLLMInvalidInput, strings.Join(allowed, ", "))
+	}
+	if efforts := domain.ReasoningEfforts(request.Model, subscription); efforts == nil {
+		request.Reasoning = ""
+		request.OnReasoning = nil
+	} else if request.Reasoning != "" && !domain.ValidReasoningEffort(request.Model, subscription, request.Reasoning) {
+		return request, fmt.Errorf("%w: unsupported reasoning effort for %s (use one of %s)", ErrLLMInvalidInput, request.Model, strings.Join(efforts, ", "))
 	}
 	if len(request.Messages) == 0 || len(request.Messages) > maxChatMessages {
 		return request, fmt.Errorf("%w: provide between 1 and %d messages", ErrLLMInvalidInput, maxChatMessages)

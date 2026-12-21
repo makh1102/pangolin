@@ -55,6 +55,9 @@ func (c *Client) Chat(ctx context.Context, request application.ChatRequest) (app
 	if request.MaxTokens > 0 {
 		payload["max_output_tokens"] = request.MaxTokens
 	}
+	if request.Reasoning != "" {
+		payload["reasoning"] = map[string]string{"effort": request.Reasoning, "summary": "auto"}
+	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return application.ChatResult{}, err
@@ -151,6 +154,9 @@ func (c *Client) Stream(ctx context.Context, request application.ChatRequest, de
 	if request.MaxTokens > 0 {
 		payload["max_output_tokens"] = request.MaxTokens
 	}
+	if request.Reasoning != "" {
+		payload["reasoning"] = map[string]string{"effort": request.Reasoning, "summary": "auto"}
+	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return application.ChatResult{}, err
@@ -221,6 +227,14 @@ func (c *Client) Stream(ctx context.Context, request application.ChatRequest, de
 		case "response.output_text.delta":
 			output.WriteString(ev.Delta)
 			delta(ev.Delta)
+		case "response.reasoning_summary_text.delta":
+			if request.OnReasoning != nil && ev.Delta != "" {
+				request.OnReasoning(ev.Delta)
+			}
+		case "response.reasoning_summary_part.done":
+			if request.OnReasoning != nil {
+				request.OnReasoning("\n\n")
+			}
 		case "response.completed":
 			result.Model = ev.Response.Model
 			result.Usage = application.ChatUsage{PromptTokens: ev.Response.Usage.Input, CompletionTokens: ev.Response.Usage.Output, TotalTokens: ev.Response.Usage.Total}

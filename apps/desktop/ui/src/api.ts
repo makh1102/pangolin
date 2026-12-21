@@ -23,9 +23,9 @@ export async function apiData<T>(resultPromise: Promise<ApiResult<T>>, fallback:
 }
 
 export type StreamReply = { chat?: components['schemas']['Chat']; user: components['schemas']['ChatMessage']; assistant: components['schemas']['ChatMessage']; model: string; usage: components['schemas']['ChatUsage']; title: string; dropped_messages: number };
-export async function streamChat(id: string | null, content: string, model: string, signal: AbortSignal, onDelta: (text: string) => void, jobId?: string): Promise<StreamReply> {
+export async function streamChat(id: string | null, content: string, model: string, reasoning: string, skills: string[], signal: AbortSignal, onDelta: (text: string) => void, onReasoning: (text: string) => void, jobId?: string): Promise<StreamReply> {
   const route = id ? `/api/v1/chats/${encodeURIComponent(id)}/messages/stream` : '/api/v1/chats/stream';
-  const response = await fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, model, job_id: jobId || undefined }), signal });
+  const response = await fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, model, reasoning: reasoning || undefined, skills: skills.length ? skills : undefined, job_id: jobId || undefined }), signal });
   if (!response.ok) {
     let message = 'Could not get a reply.';
     try { const data = await response.json() as { error?: unknown }; if (typeof data.error === 'string') message = data.error; } catch { /* use fallback */ }
@@ -38,6 +38,7 @@ export async function streamChat(id: string | null, content: string, model: stri
     for (const line of frame.split(/\r?\n/)) { if (line.startsWith('event:')) event = line.slice(6).trim(); else if (line.startsWith('data:')) data.push(line.slice(5).trim()); }
     if (!data.length) return; const value = JSON.parse(data.join('\n')) as Record<string, unknown>;
     if (event === 'delta' && typeof value.text === 'string') onDelta(value.text);
+    if (event === 'reasoning' && typeof value.text === 'string') onReasoning(value.text);
     if (event === 'done') completed = value as unknown as StreamReply;
     if (event === 'error') throw new Error(typeof value.error === 'string' ? value.error : 'Could not get a reply.');
   };

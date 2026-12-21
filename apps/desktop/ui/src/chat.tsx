@@ -1,9 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Select } from '@mantine/core';
+import { PillMenu } from './pill-menu';
 import { api, apiData, streamChat } from './api';
 import type { components } from './api-schema';
 import { Icon } from './icons';
 import { ModelPicker } from './model-picker';
+import { SkillsPicker } from './skills';
 import { Markdown } from './markdown';
 
 export type Chat = components['schemas']['Chat'];
@@ -33,6 +34,9 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
   const [jobId, setJobId] = useState('');
   const [source, setSource] = useState<string>('');
   const [model, setModel] = useState('');
+  const [reasoning, setReasoning] = useState('');
+  const [thinking, setThinking] = useState('');
+  const [skills, setSkills] = useState<string[]>([]);
   const sendingRef = useRef(false);
   const skipLoadFor = useRef<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -80,6 +84,7 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
     sendingRef.current = true;
     setSending(true);
     setError('');
+    setThinking('');
     setInput('');
     if (box.current) box.current.style.height = 'auto';
     setMessages((current) => [...current, { id: PENDING_ID, role: 'user', content: text, created: Date.now() / 1000 }]);
@@ -89,13 +94,13 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
       let id = chatId;
       let active = chat;
       const creating = !id;
-      const reply = await streamChat(id, text, model, controller.signal, (delta) => {
+      const reply = await streamChat(id, text, model, reasoning, skills, controller.signal, (delta) => {
         setMessages((current) => {
           const existing = current.find((message) => message.id === STREAM_ID);
           if (existing) return current.map((message) => message.id === STREAM_ID ? { ...message, content: message.content + delta } : message);
           return [...current, { id: STREAM_ID, role: 'assistant', content: delta, created: Date.now() / 1000 }];
         });
-      }, creating ? jobId : undefined);
+      }, (summary) => setThinking((current) => current + summary), creating ? jobId : undefined);
       streamController.current = null;
       if (creating) {
         if (!reply.chat || controller.signal.aborted) throw new Error('Could not start a chat.');
@@ -122,6 +127,7 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
     } finally {
       sendingRef.current = false;
       setSending(false);
+      setThinking('');
       box.current?.focus();
     }
   }
@@ -167,7 +173,10 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
           {messages.map((message) => (
             <div key={message.id} className={`bubble ${message.role}`}>{message.role === 'assistant' ? <Markdown content={message.content} /> : message.content}</div>
           ))}
-          {sending && !messages.some((message) => message.id === STREAM_ID) && <div className="bubble assistant pending">Thinking…</div>}
+          {sending && !messages.some((message) => message.id === STREAM_ID) && <div className="bubble assistant pending">
+            <span>Thinking…</span>
+            {thinking.trim() && <div className="reasoning"><Markdown content={thinking} /></div>}
+          </div>}
           {error && <div className="notice error" role="alert">{error}</div>}
           <div ref={bottom} />
         </div>
@@ -194,10 +203,13 @@ export function ChatView({ chatId, jobs, authKey, onChange, onDeleted }: Props) 
             }}
           />
           <div className="composer-bar">
-            <ModelPicker authKey={authKey} onModelChange={setModel} />
-            {!chatId && finished.length > 0 && <div className="pill-select">
-              <Select aria-label="Transcript to study from" allowDeselect={false} value={jobId} onChange={(value) => setJobId(value || '')} data={attachedOptions} comboboxProps={{ withinPortal: true, width: 260, position: 'top-start' }} />
-            </div>}
+            <ModelPicker authKey={authKey} onModelChange={setModel} onReasoningChange={setReasoning} />
+            <span className="pill-sep" aria-hidden="true" />
+            <SkillsPicker selected={skills} onChange={setSkills} />
+            {!chatId && finished.length > 0 && <>
+              <span className="pill-sep" aria-hidden="true" />
+              <PillMenu ariaLabel="Transcript to study from" label={attachedOptions.find((option) => option.value === jobId)?.label ?? 'No transcript'} value={jobId} options={attachedOptions} onChange={setJobId} width={260} />
+            </>}
             <span className="composer-spacer" />
             <button type="submit" className="send-btn" disabled={!input.trim() || sending} aria-label="Send message" title="Send (Enter)"><Icon name="arrowUp" /></button>
           </div>

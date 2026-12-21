@@ -37,6 +37,9 @@ func (o *OpenAI) Chat(ctx context.Context, apiKey string, request application.Ch
 	if request.MaxTokens > 0 {
 		payload["max_completion_tokens"] = request.MaxTokens
 	}
+	if request.Reasoning != "" {
+		payload["reasoning_effort"] = request.Reasoning
+	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return application.ChatResult{}, err
@@ -97,6 +100,9 @@ func (o *OpenAI) Stream(ctx context.Context, apiKey string, request application.
 	}
 	if request.MaxTokens > 0 {
 		payload["max_completion_tokens"] = request.MaxTokens
+	}
+	if request.Reasoning != "" {
+		payload["reasoning_effort"] = request.Reasoning
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {

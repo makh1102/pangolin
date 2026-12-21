@@ -283,3 +283,40 @@ func TestChatsEndpointsEndToEnd(t *testing.T) {
 		t.Fatalf("after delete: %d", r.Code)
 	}
 }
+
+func TestSkillsRoutes(t *testing.T) {
+	store, err := sqlite.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	handler, err := New(application.NewSettings(store, transcription.NewAPIKeyValidator(nil)), application.NewJobs(store, noOpTranscriber{}), nil, nil, nil, t.TempDir(), WithSkills(application.NewSkills(store)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return rec
+	}
+	if rec := do("GET", "/api/v1/skills", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "builtin:quiz") {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body)
+	}
+	rec := do("POST", "/api/v1/skills", `{"name":"Pirate","instructions":"Arr."}`)
+	var created application.Skill
+	if rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &created) != nil || created.ID == "" {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do("PUT", "/api/v1/skills/"+created.ID, `{"name":"Captain","instructions":"Arr."}`); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Captain") {
+		t.Fatalf("update: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do("DELETE", "/api/v1/skills/builtin:quiz", ""); rec.Code != 400 {
+		t.Fatalf("delete builtin: %d", rec.Code)
+	}
+	if rec := do("DELETE", "/api/v1/skills/"+created.ID, ""); rec.Code != 204 {
+		t.Fatalf("delete: %d", rec.Code)
+	}
+	if rec := do("DELETE", "/api/v1/skills/"+created.ID, ""); rec.Code != 404 {
+		t.Fatalf("delete twice: %d", rec.Code)
+	}
+}

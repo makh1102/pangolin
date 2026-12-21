@@ -59,11 +59,29 @@ type Server struct {
 	llm      LLMUseCases
 	chatgpt  ChatGPTAuth
 	chats    ChatUseCases
+	skills   SkillUseCases
 	webDir   string
 }
 
-func New(settings SettingsUseCases, jobs JobUseCases, llm LLMUseCases, chatgptAuth ChatGPTAuth, chats ChatUseCases, webDir string) (http.Handler, error) {
-	return (&Server{settings: settings, jobs: jobs, llm: llm, chatgpt: chatgptAuth, chats: chats, webDir: webDir}).Handler()
+// Option configures optional parts of the Server.
+type Option func(*Server)
+
+// WithSkills enables the /api/v1/skills routes.
+func WithSkills(skills SkillUseCases) Option { return func(s *Server) { s.skills = skills } }
+
+type SkillUseCases interface {
+	List() ([]application.Skill, error)
+	Create(application.SkillInput) (application.Skill, error)
+	Update(id string, input application.SkillInput) (application.Skill, error)
+	Delete(id string) error
+}
+
+func New(settings SettingsUseCases, jobs JobUseCases, llm LLMUseCases, chatgptAuth ChatGPTAuth, chats ChatUseCases, webDir string, options ...Option) (http.Handler, error) {
+	server := &Server{settings: settings, jobs: jobs, llm: llm, chatgpt: chatgptAuth, chats: chats, webDir: webDir}
+	for _, option := range options {
+		option(server)
+	}
+	return server.Handler()
 }
 
 func (s *Server) Handler() (http.Handler, error) {
@@ -74,6 +92,8 @@ func (s *Server) Handler() (http.Handler, error) {
 	mux.HandleFunc("/api/jobs/", s.jobHandler)
 	mux.HandleFunc("/api/v1/chats", s.chatsHandler)
 	mux.HandleFunc("/api/v1/chats/", s.chatsHandler)
+	mux.HandleFunc("/api/v1/skills", s.skillsHandler)
+	mux.HandleFunc("/api/v1/skills/", s.skillsHandler)
 	mux.HandleFunc("/api/v1/llm/chat", s.chatHandler)
 	mux.HandleFunc("/api/v1/llm/models", s.llmModelsHandler)
 	mux.HandleFunc("/api/v1/auth/chatgpt", s.chatgptStatusHandler)

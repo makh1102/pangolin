@@ -108,6 +108,7 @@ func (s *Store) migrate() error {
 		`CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, title TEXT NOT NULL, job_id TEXT NOT NULL DEFAULT '', created REAL NOT NULL, updated REAL NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS conversation_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, created REAL NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS conversation_messages_chat ON conversation_messages(conversation_id, id)`,
+		`CREATE TABLE IF NOT EXISTS skills (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', instructions TEXT NOT NULL, created REAL NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS conversations_updated ON conversations(updated DESC)`,
 	} {
 		if _, err := s.db.Exec(statement); err != nil {

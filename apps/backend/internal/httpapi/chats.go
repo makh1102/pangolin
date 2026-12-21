@@ -39,9 +39,11 @@ func (s *Server) chatCreateStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Content string `json:"content"`
-		JobID   string `json:"job_id"`
-		Model   string `json:"model"`
+		Content   string   `json:"content"`
+		JobID     string   `json:"job_id"`
+		Model     string   `json:"model"`
+		Reasoning string   `json:"reasoning"`
+		Skills    []string `json:"skills"`
 	}
 	if !decodeBody(w, r, maxChatsBody+(application.MaxMessageRunes*4), &body) {
 		return
@@ -51,7 +53,8 @@ func (s *Server) chatCreateStream(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Streaming is unavailable.")
 		return
 	}
-	chat, reply, err := s.chats.CreateWithFirstMessageStream(r.Context(), body.Content, body.JobID, body.Model, func(text string) { _ = stream.write("delta", map[string]string{"text": text}) })
+	ctx := application.WithSkills(application.WithReasoning(r.Context(), application.ReasoningOptions{Effort: body.Reasoning, OnSummary: func(text string) { _ = stream.write("reasoning", map[string]string{"text": text}) }}), body.Skills)
+	chat, reply, err := s.chats.CreateWithFirstMessageStream(ctx, body.Content, body.JobID, body.Model, func(text string) { _ = stream.write("delta", map[string]string{"text": text}) })
 	if err != nil {
 		if !stream.started {
 			writeChatLLMError(w, err)
@@ -70,8 +73,10 @@ func (s *Server) chatMessageStream(w http.ResponseWriter, r *http.Request, id st
 		return
 	}
 	var body struct {
-		Content string `json:"content"`
-		Model   string `json:"model"`
+		Content   string   `json:"content"`
+		Model     string   `json:"model"`
+		Reasoning string   `json:"reasoning"`
+		Skills    []string `json:"skills"`
 	}
 	if !decodeBody(w, r, maxChatsBody+(application.MaxMessageRunes*4), &body) {
 		return
@@ -81,7 +86,8 @@ func (s *Server) chatMessageStream(w http.ResponseWriter, r *http.Request, id st
 		writeError(w, http.StatusInternalServerError, "Streaming is unavailable.")
 		return
 	}
-	reply, err := s.chats.SendStream(r.Context(), id, body.Content, body.Model, func(text string) { _ = stream.write("delta", map[string]string{"text": text}) })
+	ctx := application.WithSkills(application.WithReasoning(r.Context(), application.ReasoningOptions{Effort: body.Reasoning, OnSummary: func(text string) { _ = stream.write("reasoning", map[string]string{"text": text}) }}), body.Skills)
+	reply, err := s.chats.SendStream(ctx, id, body.Content, body.Model, func(text string) { _ = stream.write("delta", map[string]string{"text": text}) })
 	if err != nil {
 		if !stream.started {
 			writeChatLLMError(w, err)
